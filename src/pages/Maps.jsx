@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Icon from '../components/common/Icon';
 import PageLayout from '../components/layout/PageLayout';
 import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
 import useTheme from '../hooks/useTheme';
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY?.trim() || '';
@@ -118,6 +119,8 @@ function makeMarkerContent(type) {
 
 export default function Maps() {
   const { t, language } = useLanguage();
+  const { roles } = useAuth();
+  const isAdmin = roles.includes('ADMIN');
   const { theme } = useTheme();
   const mapHostRef = useRef(null);
   const mapViewportRef = useRef(null);
@@ -507,15 +510,17 @@ export default function Maps() {
       title="maps.page.title"
       description="maps.page.subtitle"
       actions={
-        <div className="maps-page__actions">
-          <Link className="maps-text-link" to="/map-setup">
-            {t('maps.manage_network')}
-          </Link>
-          <Link className="maps-primary-link" to="/route-results">
-            {t('maps.view_routes')}
-            <Icon name="arrow" size={16} />
-          </Link>
-        </div>
+        isAdmin && (
+          <div className="maps-page__actions">
+            <Link className="maps-text-link" to="/map-setup">
+              {t('maps.manage_network')}
+            </Link>
+            <Link className="maps-primary-link" to="/route-results">
+              {t('maps.view_routes')}
+              <Icon name="arrow" size={16} />
+            </Link>
+          </div>
+        )
       }
     >
       <div className="maps-page">
@@ -707,9 +712,11 @@ export default function Maps() {
               <p className="maps-route-panel__note">
                 {t(routeStatus === 'ready' ? 'maps.route.sample_note' : routeStatus === 'unavailable' ? 'maps.route.directions_unavailable' : 'maps.route.directions_pending')}
               </p>
-              <Link className="maps-route-panel__link" to="/route-results">
-                {t('maps.view_routes')} <Icon name="arrow" size={15} />
-              </Link>
+              {isAdmin && (
+                <Link className="maps-route-panel__link" to="/route-results">
+                  {t('maps.view_routes')} <Icon name="arrow" size={15} />
+                </Link>
+              )}
             </section>
 
             <div className="maps-sidebar__actions">

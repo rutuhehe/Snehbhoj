@@ -9,8 +9,8 @@ export function AuthProvider({ children }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const refreshUser = useCallback(async () => {
-    setIsLoading(true);
+  const refreshUser = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setIsLoading(true);
     setError(null);
     try {
       const currentUser = await authService.getCurrentUser();
@@ -22,9 +22,29 @@ export function AuthProvider({ children }) {
       setStatus('error');
       throw reason;
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   }, []);
+
+  // A role change in public.profiles does not emit a Supabase Auth event.
+  // Re-read the database profile when the user returns to this tab so an
+  // already-open session does not keep rendering with an old role.
+  useEffect(() => {
+    let active = true;
+    let refreshing = false;
+    let lastRefreshAt = Date.now();
+    const handleFocus = () => {
+      if (!active || refreshing || Date.now() - lastRefreshAt < 3000) return;
+      refreshing = true;
+      lastRefreshAt = Date.now();
+      refreshUser({ silent: true }).catch(() => {}).finally(() => { refreshing = false; });
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [refreshUser]);
 
   useEffect(() => {
     let active = true;

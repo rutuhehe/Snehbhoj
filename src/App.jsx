@@ -3,7 +3,6 @@ import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './components/layout/Sidebar';
 import Header from './components/layout/Header';
 import Footer from './components/layout/Footer';
-import Dashboard from './pages/Dashboard';
 import AboutUs from './pages/AboutUs';
 import Maps from './pages/Maps';
 import MapSetup from './pages/MapSetup';
@@ -14,6 +13,7 @@ import RunHistory from './pages/RunHistory';
 import AuthPage from './pages/AuthPage';
 import ProtectedRoute from './components/routing/ProtectedRoute';
 import RoleBasedRoute from './components/routing/RoleBasedRoute';
+import RoleHome from './components/routing/RoleHome';
 
 function AppShell() {
   const [navOpen, setNavOpen] = useState(false);
@@ -54,7 +54,7 @@ export default function App() {
       <Route path="forgot-password" element={<AuthPage mode="forgot" />} />
       <Route path="reset-password" element={<AuthPage mode="reset" />} />
       <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
-        <Route index element={<Dashboard />} />
+        <Route index element={<RoleHome />} />
         <Route path="about-us" element={<AboutUs />} />
         <Route path="maps" element={<Maps />} />
         <Route path="tiffin-orders" element={<TiffinOrders />} />

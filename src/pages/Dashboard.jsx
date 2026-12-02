@@ -18,7 +18,6 @@ const HOW_STEPS = [
 const SERVICES = [
   { icon: 'tiffin', title: 'home.service.delivery.title', text: 'home.service.delivery.text', to: '/tiffin-orders' },
   { icon: 'map', title: 'home.service.mapping.title', text: 'home.service.mapping.text', to: '/maps' },
-  { icon: 'route', title: 'home.service.optimization.title', text: 'home.service.optimization.text', to: '/route-results' },
   { icon: 'history', title: 'home.service.tracking.title', text: 'home.service.tracking.text', to: '/tiffin-orders' },
 ];
 
@@ -74,8 +73,8 @@ export default function Dashboard() {
               {t('home.hero.order')}
               <Icon name="arrow" size={18} />
             </Link>
-            <Link className="home-button home-button--secondary" to="/route-results">
-              {t('home.hero.routes')}
+            <Link className="home-button home-button--secondary" to="/maps">
+              {t('nav.map')}
             </Link>
           </div>
           <div className="home-hero__heritage">
@@ -216,9 +215,6 @@ export default function Dashboard() {
         <div className="home-cta__actions">
           <Link className="home-button home-button--light" to="/tiffin-orders">
             {t('home.cta.start')} <Icon name="arrow" size={18} />
-          </Link>
-          <Link className="home-button home-button--outline" to="/route-results">
-            {t('home.cta.routes')}
           </Link>
         </div>
       </section>

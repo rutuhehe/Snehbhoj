@@ -21,6 +21,7 @@ const loaders = {
 
 export function AppDataProvider({ children }) {
   const { user, isLoading: authLoading } = useAuth();
+  const roleKey = user?.roles?.join('|') ?? '';
   const [data, setData] = useState({ locations: [], edges: [], tiffins: [], collectors: [], latestResult: null });
   const [status, setStatus] = useState('loading'); // loading | ready | error
   const [loadError, setLoadError] = useState('');
@@ -53,7 +54,7 @@ export function AppDataProvider({ children }) {
     }
     setData({ locations: [], edges: [], tiffins: [], collectors: [], latestResult: null });
     initialLoad();
-  }, [authLoading, user?.id, initialLoad]);
+  }, [authLoading, user?.id, roleKey, initialLoad]);
 
   const setLatestResult = useCallback((result) => setData((c) => ({ ...c, latestResult: result })), []);
 
