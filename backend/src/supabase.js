@@ -34,7 +34,7 @@ export async function authenticateRequest(request, _response, next) {
     if (profileError) throw new HttpError(403, 'Could not verify the authenticated profile role.');
     if (!profile) throw new HttpError(403, 'An authenticated profile is required.');
 
-    request.auth = { user: userData.user, profile, accessToken, supabase };
+    request.auth = { user: userData.user, profile, accessToken: token, supabase };
     next();
   } catch (error) {
     next(error);
