@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { calculateAndPersistRun } from '../src/optimize.js';
+
+const locations = [
+  { id: 1, name: 'Station', type: 'STATION' },
+  { id: 2, name: 'Home', type: 'HOME' },
+  { id: 3, name: 'Office', type: 'OFFICE' },
+  { id: 4, name: 'Via', type: 'STATION' },
+];
+const connections = [
+  { id: 1, from_id: 1, to_id: 4, time_min: 2, blocked: false },
+  { id: 2, from_id: 4, to_id: 2, time_min: 2, blocked: false },
+  { id: 3, from_id: 2, to_id: 3, time_min: 3, blocked: false },
+  { id: 4, from_id: 1, to_id: 2, time_min: 20, blocked: true },
+];
+const collectors = [{ id: 7, name: 'Collector', capacity: 2, start_location_id: 1 }];
+const orders = [{ id: 31, pickup_id: 2, dest_id: 3, collector_id: 7, deadline_min: 4, status: 'ASSIGNED' }];
+
+function fakeSupabase(orderRows = orders) {
+  const tables = { locations, connections, collectors, tiffin_orders: orderRows, route_runs: [{ id: 88, created_at: '2026-01-01T00:00:00.000Z' }] };
+  let persisted = null;
+  const from = (name) => {
+    const query = {
+      select: () => query,
+      in: (_column, ids) => { query.ids = ids.map(Number); return query; },
+      eq: (_column, id) => { query.eqId = Number(id); return query; },
+      single: () => { query.singleResult = true; return query; },
+      then: (resolve, reject) => {
+        const rows = (tables[name] ?? []).filter((row) => (query.eqId === undefined || Number(row.id) === query.eqId) && (!query.ids || query.ids.includes(Number(row.id))));
+        return Promise.resolve({ data: query.singleResult ? rows[0] : rows, error: null }).then(resolve, reject);
+      },
+    };
+    return query;
+  };
+  return {
+    from,
+    rpc: async (_name, args) => { persisted = args; return { data: 88, error: null }; },
+    getPersisted: () => persisted,
+  };
+}
+
+test('route calculation uses Dijkstra segments, computes deadline warnings, and persists one RPC', async () => {
+  const supabase = fakeSupabase();
+  const result = await calculateAndPersistRun({
+    supabase,
+    assignments: [{
+      collector_id: 7,
+      tiffin_order_ids: [31],
+      stops: [
+        { sequence: 0, location_id: 1, action: 'START', tiffin_order_ids: [] },
+        { sequence: 1, location_id: 2, action: 'PICKUP', tiffin_order_ids: [31] },
+        { sequence: 2, location_id: 3, action: 'DROP', tiffin_order_ids: [31] },
+      ],
+    }],
+  });
+  assert.equal(result.run_id, 88);
+  assert.equal(result.summary.optimized_time, 7);
+  assert.deepEqual(result.routes[0].path_location_ids, [1, 4, 2, 3]);
+  assert.deepEqual(result.warnings, [{ tiffin_id: 31, collector_id: 7, dest_id: 3, arrival_min: 7, deadline_min: 4, delay_min: 3 }]);
+  assert.equal(supabase.getPersisted().p_routes[0].stops[1].action, 'VIA');
+});
+
+test('route validation rejects an order assigned to another collector before persistence', async () => {
+  const supabase = fakeSupabase([{ ...orders[0], collector_id: 99 }]);
+  await assert.rejects(() => calculateAndPersistRun({
+    supabase,
+    assignments: [{ collector_id: 7, tiffin_order_ids: [31], stops: [
+      { sequence: 0, location_id: 1, action: 'START', tiffin_order_ids: [] },
+      { sequence: 1, location_id: 2, action: 'PICKUP', tiffin_order_ids: [31] },
+      { sequence: 2, location_id: 3, action: 'DROP', tiffin_order_ids: [31] },
+    ] }],
+  }), /assigned to collector/i);
+  assert.equal(supabase.getPersisted(), null);
+});

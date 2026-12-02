@@ -1,0 +1,150 @@
+:root {
+  color-scheme: light;
+
+  /* tokens whose value changes between light and dark */
+  --heading: #234e50;
+  --heading-soft: #456b69;
+  --primary: #a94343;
+  --primary-hover: #913838;
+  --on-accent: #fff9f5;
+  --on-brand: #fff9f5;
+  --train: #456f70;
+  --on-train: #ffffff;
+  --pickup-marker: #a94343;
+  --delivery-marker: #234e50;
+  --sorting-marker: #ebcf91;
+  --marker-ink: #fff9f5;
+  --marker-outline: #fff9f5;
+  --sorting-marker-ink: #234e50;
+  --red-text: #c9302c;
+  --office-text: #876285;
+  --sidebar-bg: #fff9f5;
+  --toast-bg: #234e50;
+  --topbar-bg: rgba(255, 249, 245, 0.94);
+  --map-bg: #fff9f5;
+  --row-line: #efe1dc;
+  --row-hover: #fbf2f0;
+  --grey-bg: #f2e8e4;
+  --grey-text: #70645d;
+  --warning-surface: #fff8eb;
+  --error-surface: #fff8f8;
+  --info-line: #e3d4cf;
+  --success-line: #c5ddd7;
+  --warning-line: #e8d5b5;
+  --error-line: #f3c1c1;
+  --skeleton: #e9e2d9;
+  --skeleton-shine: #f8f3ec;
+
+  /* Warm editorial palette */
+  --hero-end: #d99595;
+  --peach: #f0cba8;
+  --dusty-coral: #e9b1a9;
+  --blush-pink: #e6b3c2;
+  --mauve: #cbaac8;
+  --lavender: #afa5c8;
+  --soft-teal: #9bcdc5;
+  --sage-green: #a9d0b5;
+  --pale-yellow: #e1e5b2;
+  --warm-yellow: #ebcf91;
+  --bg: #fbf2f0;
+  --surface: #fff9f5;
+  --surface-secondary: #fff9f5;
+  --brand: #234e50;
+  --brand-700: #183c3e;
+  --brand-50: #f4e7e4;
+  --success: #83b9aa;
+  --success-700: #4e8074;
+  --success-50: #e8f2ed;
+  --orange: #d18a69;
+  --orange-700: #9b624c;
+  --orange-50: #fbefe4;
+  --red: #a94343;
+  --red-50: #f8e9e7;
+  --office: #b28eaf;
+  --office-50: #f4edf3;
+  --route: #a94343;
+
+  /* text + lines */
+  --text: #463c38;
+  --muted: #766d66;
+  --border: #eadbd7;
+  --border-strong: #d99595;
+
+  /* shape */
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow-sm: 0 2px 7px rgba(77, 60, 49, 0.06);
+  --shadow: 0 8px 24px rgba(77, 60, 49, 0.09);
+  --shadow-lg: 0 15px 44px rgba(77, 60, 49, 0.2);
+
+  /* layout */
+  --sidebar-w: 248px;
+  --topbar-h: 56px;
+
+  /* Plus Jakarta Sans is loaded in index.html; the rest are offline fallbacks. */
+  --font-heading: 'Playfair Display', Georgia, serif;
+  --font: 'Poppins', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* Dark mode: only colours change. Set by hooks/useTheme.js. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #171c1d;
+  --surface: #293334;
+  --surface-secondary: #222a2b;
+  --text: #e3deda;
+  --muted: #b8b5b0;
+  --border: #465152;
+  --border-strong: #d99595;
+
+  --brand: #d99595;
+  --brand-700: #f0c1c1;
+  --warm-yellow: #ebcf91;
+  --on-accent: #171c1d;
+  --on-brand: #171c1d;
+  --brand-50: #354142;
+  --success-50: #273e33;
+  --success-700: #9bc9ad;
+  --orange-50: #44351f;
+  --orange-700: #ddb77d;
+  --red-50: #482b2b;
+  --red: #d99595;
+  --office-50: #463344;
+
+  --heading: #f5e9dc;
+  --heading-soft: #e3deda;
+  --primary: #d99595;
+  --primary-hover: #e6aaaa;
+  --train: #d99595;
+  --on-train: #171c1d;
+  --pickup-marker: #d99595;
+  --delivery-marker: #9bc9ad;
+  --sorting-marker: #ebcf91;
+  --marker-ink: #171c1d;
+  --marker-outline: #293334;
+  --sorting-marker-ink: #171c1d;
+  --red-text: #f0a8a0;
+  --office-text: #e3c2dc;
+  --sidebar-bg: #222a2b;
+  --toast-bg: #293334;
+  --topbar-bg: rgba(23, 28, 29, 0.94);
+  --map-bg: #222a2b;
+  --row-line: #465152;
+  --row-hover: #222a2b;
+  --grey-bg: #465152;
+  --grey-text: #b8b5b0;
+  --warning-surface: #38342a;
+  --error-surface: #382b2b;
+  --info-line: #536061;
+  --success-line: #44604c;
+  --warning-line: #71592f;
+  --error-line: #754442;
+  --skeleton: #354142;
+  --skeleton-shine: #465152;
+
+  --route: #d99595;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 14px 44px rgba(0, 0, 0, 0.6);
+}

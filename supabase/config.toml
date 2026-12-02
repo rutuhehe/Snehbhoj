@@ -1,0 +1,9 @@
+project_id = "dabbawala-route-optimizer"
+
+[db.migrations]
+enabled = true
+schema_paths = []
+
+[db.seed]
+enabled = false
+sql_paths = []
