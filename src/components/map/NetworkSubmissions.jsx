@@ -3,12 +3,13 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useToast } from '../../context/ToastContext';
-import GoogleNetworkMap from './GoogleNetworkMap';
+import LeafletMap from './LeafletMapLoader';
 import Button from '../common/Button';
 import EmptyState from '../common/EmptyState';
 import LoadingState from '../common/LoadingState';
 import StatusBadge from '../common/StatusBadge';
 import { getNetworkSubmissions, reviewNetworkSubmission, submitNetworkSubmission } from '../../services/networkSubmissionService';
+import { isGreaterMumbaiLocation, OUTSIDE_GREATER_MUMBAI_MESSAGE } from '../../../shared/greaterMumbaiServiceArea.js';
 
 const EMPTY_FORM = {
   submission_type: 'ADDRESS',
@@ -79,6 +80,8 @@ export default function NetworkSubmissions() {
     setFieldError('');
   };
 
+  const rejectMapPick = (message) => setFieldError(t(message));
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     const newLocation = NEW_LOCATION_TYPES.includes(values.submission_type);
@@ -91,6 +94,10 @@ export default function NetworkSubmissions() {
       || !Number.isFinite(Number(values.longitude)) || Number(values.longitude) < -180 || Number(values.longitude) > 180
     )) {
       setFieldError(t('Enter valid latitude and longitude coordinates.'));
+      return;
+    }
+    if (newLocation && !isGreaterMumbaiLocation({ latitude: values.latitude, longitude: values.longitude })) {
+      setFieldError(t(OUTSIDE_GREATER_MUMBAI_MESSAGE));
       return;
     }
     if (values.submission_type === 'INCORRECT_ADDRESS' && (!values.location_id || !values.address.trim())) {
@@ -108,6 +115,11 @@ export default function NetworkSubmissions() {
       || !Number.isFinite(Number(values.longitude)) || Number(values.longitude) < -180 || Number(values.longitude) > 180
     )) {
       setFieldError(t('Enter valid latitude and longitude coordinates.'));
+      return;
+    }
+    if (values.submission_type === 'INCORRECT_ADDRESS' && hasLatitude
+      && !isGreaterMumbaiLocation({ latitude: values.latitude, longitude: values.longitude })) {
+      setFieldError(t(OUTSIDE_GREATER_MUMBAI_MESSAGE));
       return;
     }
     if (values.submission_type === 'INACCESSIBLE_CONNECTION' && !values.connection_id) {
@@ -152,6 +164,29 @@ export default function NetworkSubmissions() {
   };
 
   const handleReview = async (submission, decision) => {
+    if (decision === 'APPROVED') {
+      if (['ADDRESS', 'MISSING_LOCATION'].includes(submission.submission_type)
+        && !isGreaterMumbaiLocation(submission)) {
+        setError(t(OUTSIDE_GREATER_MUMBAI_MESSAGE));
+        return;
+      }
+      if (submission.submission_type === 'INCORRECT_ADDRESS') {
+        const savedLocation = locations.find((location) => Number(location.id) === Number(submission.location_id));
+        if (!isGreaterMumbaiLocation(savedLocation)
+          || (submission.latitude != null && !isGreaterMumbaiLocation(submission))) {
+          setError(t(OUTSIDE_GREATER_MUMBAI_MESSAGE));
+          return;
+        }
+      }
+      if (submission.submission_type === 'INACCESSIBLE_CONNECTION') {
+        const connection = edges.find((edge) => Number(edge.id) === Number(submission.connection_id));
+        const endpoints = connection && [connection.from_id, connection.to_id].map((id) => locations.find((location) => Number(location.id) === Number(id)));
+        if (!endpoints?.every(isGreaterMumbaiLocation)) {
+          setError(t(OUTSIDE_GREATER_MUMBAI_MESSAGE));
+          return;
+        }
+      }
+    }
     setSaving(true);
     setError('');
     try {
@@ -258,7 +293,7 @@ export default function NetworkSubmissions() {
             <label>{t('Saved location')}
               <select value={values.location_id} onChange={(event) => setField('location_id', event.target.value)} required>
                 <option value="">{t('Choose a location')}</option>
-                {locations.map((location) => <option value={location.id} key={location.id}>{location.name}</option>)}
+                {locations.filter(isGreaterMumbaiLocation).map((location) => <option value={location.id} key={location.id}>{location.name}</option>)}
               </select>
             </label>
             <label>{t('Corrected address')}<input value={values.address} onChange={(event) => setField('address', event.target.value)} required /></label>
@@ -282,12 +317,11 @@ export default function NetworkSubmissions() {
         )}
         {needsLocation && (
           <>
-            <GoogleNetworkMap
+            <LeafletMap
               locations={locations}
-              edges={edges}
               onMapPick={handleMapPick}
+              onMapPickRejected={rejectMapPick}
               height={260}
-              showSearch
               className="network-submissions__picker"
             />
             <div className="form__row">

@@ -177,7 +177,7 @@ export default function RouteResults() {
                     </button>
                   ))}
                 </div>
-                <RouteMap locations={locations} edges={edges} route={selectedRoute} />
+                <RouteMap locations={locations} edges={edges} collectors={collectors} route={selectedRoute} />
               </section>
             </div>
           ) : (

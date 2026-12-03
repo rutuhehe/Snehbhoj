@@ -208,8 +208,10 @@ create trigger tiffin_orders_enforce_assignment_capacity
 before insert or update of collector_id, status on public.tiffin_orders
 for each row execute function private.enforce_tiffin_assignment_capacity();
 
+drop trigger if exists tiffin_orders_enforce_status_transition on public.tiffin_orders;
+
 create trigger tiffin_orders_enforce_status_transition
-before update of status on public.tiffin_orders
+before update on public.tiffin_orders
 for each row execute function private.enforce_tiffin_status_transition();
 
 create trigger collectors_enforce_capacity

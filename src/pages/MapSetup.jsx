@@ -8,9 +8,8 @@ import Modal from '../components/common/Modal';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import EmptyState from '../components/common/EmptyState';
 import StatusBadge from '../components/common/StatusBadge';
-import NetworkMap from '../components/map/NetworkMap';
+import LeafletMap from '../components/map/LeafletMapLoader';
 import MapLegend from '../components/map/MapLegend';
-import GoogleNetworkMap from '../components/map/GoogleNetworkMap';
 import NetworkSubmissions from '../components/map/NetworkSubmissions';
 import LocationForm from '../components/locations/LocationForm';
 import LocationTable from '../components/locations/LocationTable';
@@ -19,7 +18,6 @@ import ConnectionTable from '../components/locations/ConnectionTable';
 import { addLocation, updateLocation, deleteLocation, addEdge, updateEdge, setEdgeBlocked, deleteEdge } from '../services/locationService';
 import { tiffinLabel } from '../utils/format';
 import { useLanguage } from '../context/LanguageContext';
-import { GOOGLE_MAPS_CONFIGURED } from '../utils/googleMaps';
 
 export default function MapSetup() {
   const { t } = useLanguage();
@@ -114,13 +112,9 @@ export default function MapSetup() {
         <section className="card">
           <div className="card__header">
             <h2>{t('Network map')}</h2>
-            <span className="muted">{t(GOOGLE_MAPS_CONFIGURED ? 'Interactive Google map · select a marker for details' : 'Illustrative diagram · select a node for details')}</span>
+            <span className="muted">{t('OpenStreetMap · select a marker for details')}</span>
           </div>
-            {GOOGLE_MAPS_CONFIGURED ? (
-              <GoogleNetworkMap locations={locations} edges={edges} selectedLocationId={selectedId} onSelectLocation={setSelectedId} />
-            ) : (
-              <NetworkMap locations={locations} edges={edges} selectedId={selectedId} onSelect={setSelectedId} />
-            )}
+          <LeafletMap locations={locations} collectors={collectors} connections={edges} focusLocationId={selectedId} selectedLocationId={selectedId} onSelectLocation={setSelectedId} showConnections height={460} />
           {locations.length > 0 && <MapLegend />}
         </section>
 

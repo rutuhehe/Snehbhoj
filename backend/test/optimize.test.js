@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { calculateAndPersistRun } from '../src/optimize.js';
 
 const locations = [
-  { id: 1, name: 'Station', type: 'STATION' },
-  { id: 2, name: 'Home', type: 'HOME' },
-  { id: 3, name: 'Office', type: 'OFFICE' },
-  { id: 4, name: 'Via', type: 'STATION' },
+  { id: 1, name: 'Station', type: 'STATION', latitude: 19.01, longitude: 72.81 },
+  { id: 2, name: 'Home', type: 'HOME', latitude: 19.02, longitude: 72.82 },
+  { id: 3, name: 'Office', type: 'OFFICE', latitude: 19.03, longitude: 72.83 },
+  { id: 4, name: 'Via', type: 'STATION', latitude: 19.015, longitude: 72.815 },
 ];
 const connections = [
   { id: 1, from_id: 1, to_id: 4, time_min: 2, blocked: false },
@@ -84,5 +84,25 @@ test('route validation rejects an inactive collector before persistence', async 
       { sequence: 2, location_id: 3, action: 'DROP', tiffin_order_ids: [31] },
     ] }],
   }), /inactive/i);
+  assert.equal(supabase.getPersisted(), null);
+});
+
+test('route planning rejects an out-of-area stop before persistence', async () => {
+  const outsideLocations = [...locations, { id: 5, name: 'Thane', type: 'OFFICE', latitude: 19.2183, longitude: 72.9781 }];
+  const originalFrom = fakeSupabase;
+  const supabase = originalFrom();
+  const originalFromMethod = supabase.from;
+  supabase.from = (table) => {
+    if (table !== 'locations') return originalFromMethod(table);
+    return { select: () => Promise.resolve({ data: outsideLocations, error: null }) };
+  };
+  await assert.rejects(() => calculateAndPersistRun({
+    supabase,
+    assignments: [{ collector_id: 7, tiffin_order_ids: [31], stops: [
+      { sequence: 0, location_id: 1, action: 'START', tiffin_order_ids: [] },
+      { sequence: 1, location_id: 2, action: 'PICKUP', tiffin_order_ids: [31] },
+      { sequence: 2, location_id: 5, action: 'DROP', tiffin_order_ids: [31] },
+    ] }],
+  }), /inside Greater Mumbai/);
   assert.equal(supabase.getPersisted(), null);
 });

@@ -1,5 +1,6 @@
 import { dijkstra } from './routeAlgorithm.js';
 import { HttpError } from './errors.js';
+import { isGreaterMumbaiLocation, segmentStaysWithinGreaterMumbai } from '../../shared/greaterMumbaiServiceArea.js';
 
 const int = (value) => Number.isInteger(Number(value)) && Number(value) > 0;
 const uniqueIntegers = (values) => Array.isArray(values) && values.every(int) && new Set(values.map(Number)).size === values.length;
@@ -134,7 +135,7 @@ export async function calculateAndPersistRun({ supabase, assignments }) {
   }
 
   const [locationsResult, connectionsResult, collectorsResult, ordersResult] = await Promise.all([
-    supabase.from('locations').select('id, name, type'),
+    supabase.from('locations').select('id, name, type, latitude, longitude'),
     supabase.from('connections').select('id, from_id, to_id, time_min, blocked'),
     supabase.from('collectors').select('id, name, capacity, start_location_id, status').in('id', collectorIds),
     supabase.from('tiffin_orders').select('id, pickup_id, dest_id, collector_id, deadline_min, status').in('id', assignedOrderIds),
@@ -142,12 +143,31 @@ export async function calculateAndPersistRun({ supabase, assignments }) {
   for (const result of [locationsResult, connectionsResult, collectorsResult, ordersResult]) {
     if (result.error) throw new HttpError(400, `Could not load route inputs: ${result.error.message}`);
   }
-  const locations = locationsResult.data ?? [];
-  const connections = connectionsResult.data ?? [];
+  const allLocations = locationsResult.data ?? [];
+  const locationByIdAll = new Map(allLocations.map((location) => [Number(location.id), location]));
+  const locations = allLocations.filter(isGreaterMumbaiLocation);
+  const validLocationIds = new Set(locations.map((location) => Number(location.id)));
+  const connections = (connectionsResult.data ?? []).filter((connection) => {
+    const from = locationByIdAll.get(Number(connection.from_id));
+    const to = locationByIdAll.get(Number(connection.to_id));
+    return validLocationIds.has(Number(connection.from_id)) && validLocationIds.has(Number(connection.to_id))
+      && segmentStaysWithinGreaterMumbai([Number(from.longitude), Number(from.latitude)], [Number(to.longitude), Number(to.latitude)]);
+  });
   const collectorById = new Map((collectorsResult.data ?? []).map((row) => [Number(row.id), row]));
   const orders = ordersResult.data ?? [];
   if (collectorById.size !== collectorIds.length) invalid('One or more collectors do not exist.');
   if (orders.length !== assignedOrderIds.length) invalid('One or more tiffin orders do not exist or are not visible to this admin.');
+  const requiredLocationIds = new Set([
+    ...collectorIds.map((id) => Number(collectorById.get(id)?.start_location_id)),
+    ...orders.flatMap((order) => [Number(order.pickup_id), Number(order.dest_id)]),
+    ...assignments.flatMap((assignment) => assignment.normalizedStops.map((stop) => Number(stop.location_id))),
+  ]);
+  for (const locationId of requiredLocationIds) {
+    if (!validLocationIds.has(locationId)) {
+      const location = locationByIdAll.get(locationId);
+      invalid(`${location?.name ?? `Location ${locationId}`} has no valid coordinates inside Greater Mumbai and cannot be used for route planning.`);
+    }
+  }
 
   const orderById = new Map(orders.map((order) => [Number(order.id), order]));
   const routePlans = [];

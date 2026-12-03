@@ -1,6 +1,7 @@
 import { USE_MOCK } from './api';
 import { mockDb } from './mockDb';
 import { getSupabaseClient, throwIfSupabaseError } from './supabaseClient';
+import { isGreaterMumbaiLocation, OUTSIDE_GREATER_MUMBAI_MESSAGE } from '../../shared/greaterMumbaiServiceArea.js';
 
 async function getAuthenticatedUser(client) {
   const { data: { user }, error } = await client.auth.getUser();
@@ -22,6 +23,12 @@ export async function getNetworkSubmissions({ mine = false } = {}) {
 }
 
 export async function submitNetworkSubmission(payload) {
+  if (['ADDRESS', 'MISSING_LOCATION'].includes(payload.submission_type) && !isGreaterMumbaiLocation(payload)) {
+    throw new Error(OUTSIDE_GREATER_MUMBAI_MESSAGE);
+  }
+  if (payload.submission_type === 'INCORRECT_ADDRESS' && payload.latitude != null && !isGreaterMumbaiLocation(payload)) {
+    throw new Error(OUTSIDE_GREATER_MUMBAI_MESSAGE);
+  }
   const client = getSupabaseClient();
   const user = await getAuthenticatedUser(client);
   if (USE_MOCK) return mockDb.submissions.create({ ...payload, submitted_by: user.id });

@@ -6,6 +6,7 @@ import Button from '../common/Button';
 import Banner from '../common/Banner';
 import { tiffinLabel } from '../../utils/format';
 import { useLanguage } from '../../context/LanguageContext';
+import { isGreaterMumbaiLocation } from '../../../shared/greaterMumbaiServiceArea.js';
 
 const EMPTY = { pickup_id: '', dest_id: '', deadline_min: '' };
 
@@ -24,8 +25,8 @@ export default function TiffinForm({ locations, locationById, initialValues, onS
 
   const { values, errors, handleChange } = form;
   const locationLabel = (location) => `${location.name}${location.address ? ` — ${location.address}` : ''}`;
-  const homeOptions = locations.filter((l) => l.type === 'HOME').map((l) => ({ value: l.id, label: locationLabel(l) }));
-  const officeOptions = locations.filter((l) => l.type === 'OFFICE').map((l) => ({ value: l.id, label: locationLabel(l) }));
+  const homeOptions = locations.filter((l) => l.type === 'HOME' && isGreaterMumbaiLocation(l)).map((l) => ({ value: l.id, label: locationLabel(l) }));
+  const officeOptions = locations.filter((l) => l.type === 'OFFICE' && isGreaterMumbaiLocation(l)).map((l) => ({ value: l.id, label: locationLabel(l) }));
   const missingLocations = !homeOptions.length || !officeOptions.length;
 
   return (
@@ -60,7 +61,7 @@ export default function TiffinForm({ locations, locationById, initialValues, onS
           {submitLabel}
         </Button>
       </div>
-      {missingLocations && <p className="field__hint">{t('You need at least one HOME and one OFFICE location first (see Map Setup).')}</p>}
+      {missingLocations && <p className="field__hint">{t('You need at least one geocoded HOME and one geocoded OFFICE inside Greater Mumbai first (see Map Setup).')}</p>}
     </form>
   );
 }

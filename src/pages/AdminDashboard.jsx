@@ -1,13 +1,10 @@
 import { Link } from 'react-router-dom';
 import Icon from '../components/common/Icon';
 import StatCard from '../components/common/StatCard';
-import NetworkMap from '../components/map/NetworkMap';
-import MapLegend from '../components/map/MapLegend';
-import GoogleNetworkMap from '../components/map/GoogleNetworkMap';
+import LeafletMap from '../components/map/LeafletMapLoader';
 import { useAppData } from '../context/AppDataContext';
 import { useLanguage } from '../context/LanguageContext';
 import { formatDateTime, formatMinutes } from '../utils/format';
-import { GOOGLE_MAPS_CONFIGURED } from '../utils/googleMaps';
 
 const ADMIN_LINKS = [
   { to: '/map-setup', icon: 'map', title: 'admin.home.network_title', text: 'admin.home.network_text' },
@@ -43,9 +40,7 @@ export default function AdminDashboard() {
             <Link className="home-inline-link" to="/map-setup">{t('maps.manage_network')} <Icon name="arrow" size={16} /></Link>
           </div>
           <div className="home-network__map">
-            {GOOGLE_MAPS_CONFIGURED && locations.some((location) => location.latitude != null && location.longitude != null)
-              ? <GoogleNetworkMap locations={locations} edges={edges} showSearch={false} height={320} />
-              : <><NetworkMap locations={locations} edges={edges} labelMode="all" /><MapLegend /></>}
+            <LeafletMap locations={locations} collectors={collectors} connections={edges} showConnections height={320} />
           </div>
         </div>
         <section className="card">

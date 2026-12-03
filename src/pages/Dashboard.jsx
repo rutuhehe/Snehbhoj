@@ -1,13 +1,10 @@
 import { Link } from 'react-router-dom';
 import Icon from '../components/common/Icon';
-import MapLegend from '../components/map/MapLegend';
-import NetworkMap from '../components/map/NetworkMap';
+import LeafletMap from '../components/map/LeafletMapLoader';
 import ImageTrail from '../components/dashboard/ImageTrail';
-import GoogleNetworkMap from '../components/map/GoogleNetworkMap';
 import waterfrontBanner from '../../images/Mumbai Dabbawala Waterfront Journey.png';
 import { useAppData } from '../context/AppDataContext';
 import { useLanguage } from '../context/LanguageContext';
-import { GOOGLE_MAPS_CONFIGURED } from '../utils/googleMaps';
 
 const HOW_STEPS = [
   { icon: 'pickup', title: 'home.step.pickup.title', text: 'home.step.pickup.text' },
@@ -31,12 +28,6 @@ const REASONS = [
   { icon: 'tiffin', key: 'home.reason.homemade' },
 ];
 
-const SAMPLE_EDGES = [
-  { id: 'sample-1', from_id: 1, to_id: 2, time_min: 8, mode: 'CYCLE', blocked: false },
-  { id: 'sample-2', from_id: 2, to_id: 3, time_min: 16, mode: 'TRAIN', blocked: false },
-  { id: 'sample-3', from_id: 3, to_id: 4, time_min: 9, mode: 'CYCLE', blocked: false },
-];
-
 function SectionHeading({ id, eyebrow, title, description, centered = false }) {
   const { t } = useLanguage();
 
@@ -51,17 +42,8 @@ function SectionHeading({ id, eyebrow, title, description, centered = false }) {
 
 export default function Dashboard() {
   const { t } = useLanguage();
-  const { locations, edges, status, loadError } = useAppData();
+  const { locations, edges, collectors, status, loadError } = useAppData();
   const hasNetwork = status === 'ready' && locations.length > 0;
-  const previewLocations = hasNetwork
-    ? locations
-    : [
-        { id: 1, name: t('home.network.sample_home'), type: 'HOME', x: 120, y: 430 },
-        { id: 2, name: t('home.network.sample_station'), type: 'STATION', x: 340, y: 310 },
-        { id: 3, name: t('home.network.sample_transfer'), type: 'STATION', x: 575, y: 225 },
-        { id: 4, name: t('home.network.sample_office'), type: 'OFFICE', x: 790, y: 120 },
-      ];
-  const previewEdges = hasNetwork ? edges : SAMPLE_EDGES;
 
   return (
     <div className="home-page">
@@ -182,13 +164,12 @@ export default function Dashboard() {
           <div className="home-network__map-heading">
             <span><Icon name="map" size={18} /> {t('home.network.map_label')}</span>
             <span className="home-network__status">
-              {hasNetwork ? t('home.network.illustrative') : t('home.network.sample_label')}
+              {hasNetwork ? t('home.network.illustrative') : t('home.network.no_saved_label')}
             </span>
           </div>
-          {GOOGLE_MAPS_CONFIGURED && previewLocations.some((location) => location.latitude != null && location.longitude != null)
-            ? <GoogleNetworkMap locations={previewLocations} edges={previewEdges} showSearch={false} height={320} />
-            : <NetworkMap locations={previewLocations} edges={previewEdges} labelMode="all" />}
-          <MapLegend />
+          {status === 'error'
+            ? <p className="muted" role="alert">{t('home.network.error', { error: loadError })}</p>
+            : <LeafletMap locations={locations} collectors={collectors} connections={edges} showConnections height={320} />}
         </div>
       </section>
 

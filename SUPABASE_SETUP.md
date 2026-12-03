@@ -22,8 +22,6 @@ Frontend (local `.env`, Vercel Environment Variables):
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 - `VITE_USE_MOCK` (`true` uses local mock domain data; `false` uses Supabase CRUD)
 - `VITE_API_BASE_URL` (Express optimizer; localhost default only in Vite development)
-- `VITE_GOOGLE_MAPS_API_KEY` (browser key restricted by HTTP referrer and Maps JavaScript/Places/Routes API)
-- `VITE_GOOGLE_MAPS_MAP_ID` (optional custom map ID; use a configured ID for production Advanced Markers)
 
 Backend (copy `backend/.env.example` to `backend/.env`, or use Render Environment Variables):
 
@@ -33,8 +31,7 @@ Backend (copy `backend/.env.example` to `backend/.env`, or use Render Environmen
 - `PORT` (Render supplies it automatically)
 
 Do not expose a Supabase secret/service-role key in browser settings. The browser's publishable key is intended to be public and RLS must remain enabled.
-The Google Maps browser key is also visible to clients by design; restrict it in Google Cloud to the production/local
-HTTP referrers and only the APIs used by the app. It is not a backend secret.
+Maps use OpenStreetMap tiles and OSRM; no map API key is required.
 
 ## Network approval and delivery status
 

@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import useFormState from '../../hooks/useFormState';
 import { validateLocation } from '../../utils/validators';
 import { LOCATION_TYPES, TYPE_LABELS, MAP_SIZE, MAP_PADDING } from '../../utils/constants';
 import FormField from '../common/FormField';
 import Button from '../common/Button';
 import Banner from '../common/Banner';
-import GoogleNetworkMap from '../map/GoogleNetworkMap';
+import LeafletMap from '../map/LeafletMapLoader';
 
 const EMPTY = { name: '', type: 'HOME', x: '', y: '', address: '', latitude: '', longitude: '' };
 
@@ -12,6 +13,7 @@ const typeOptions = LOCATION_TYPES.map((type) => ({ value: type, label: `${type}
 
 // Used both to add (no initialValues) and to edit (initialValues = existing location).
 export default function LocationForm({ locations, initialValues, onSubmit, onCancel, submitLabel = 'Add location' }) {
+  const [mapPickError, setMapPickError] = useState('');
   const editingId = initialValues?.id ?? null;
   const form = useFormState({
     initialValues: initialValues
@@ -40,10 +42,10 @@ export default function LocationForm({ locations, initialValues, onSubmit, onCan
   });
 
   const { values, errors, handleChange, setFieldValue } = form;
-  const handleMapPick = ({ latitude, longitude, address }) => {
+  const handleMapPick = ({ latitude, longitude }) => {
+    setMapPickError('');
     setFieldValue('latitude', String(latitude));
     setFieldValue('longitude', String(longitude));
-    setFieldValue('address', address || values.address);
     setFieldValue('x', String(Math.max(20, Math.min(880, Math.round(20 + (longitude - 72.6) * 1433.333)))));
     setFieldValue('y', String(Math.max(20, Math.min(540, Math.round(20 + (19.35 - latitude) * 866.667)))));
   };
@@ -54,7 +56,9 @@ export default function LocationForm({ locations, initialValues, onSubmit, onCan
       <FormField label="Location name" name="name" value={values.name} onChange={handleChange} error={errors.name} placeholder="e.g. Andheri Home C" />
       <FormField label="Location type" name="type" as="select" options={typeOptions} value={values.type} onChange={handleChange} error={errors.type} />
       <FormField label="Address" name="address" value={values.address} onChange={handleChange} placeholder="Street address or landmark" />
-      <GoogleNetworkMap locations={locations} onMapPick={handleMapPick} height={240} className="location-form__map" />
+      <p className="muted">Click the OpenStreetMap map to set latitude and longitude. The address field remains manual.</p>
+      <LeafletMap locations={locations} onMapPick={handleMapPick} onMapPickRejected={setMapPickError} height={240} className="location-form__map" />
+      {mapPickError && <p className="text-danger" role="alert">{mapPickError}</p>}
       <div className="form__row">
         <FormField
           label="X position"
@@ -76,8 +80,8 @@ export default function LocationForm({ locations, initialValues, onSubmit, onCan
         />
       </div>
       <div className="form__row">
-        <FormField label="Latitude" name="latitude" type="number" step="any" min="-90" max="90" value={values.latitude} onChange={handleChange} error={errors.latitude} hint="Optional geographic coordinate" />
-        <FormField label="Longitude" name="longitude" type="number" step="any" min="-180" max="180" value={values.longitude} onChange={handleChange} error={errors.longitude} hint="Optional geographic coordinate" />
+        <FormField label="Latitude" name="latitude" type="number" step="any" min="-90" max="90" value={values.latitude} onChange={handleChange} error={errors.latitude} hint="Required: choose a point inside Greater Mumbai" />
+        <FormField label="Longitude" name="longitude" type="number" step="any" min="-180" max="180" value={values.longitude} onChange={handleChange} error={errors.longitude} hint="Required: choose a point inside Greater Mumbai" />
       </div>
       <div className="form__actions">
         {onCancel && (

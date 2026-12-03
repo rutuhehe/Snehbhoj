@@ -1,6 +1,7 @@
 import { USE_MOCK } from './api';
 import { mockDb } from './mockDb';
 import { getSupabaseClient, throwIfSupabaseError } from './supabaseClient';
+import { isGreaterMumbaiLocation, OUTSIDE_GREATER_MUMBAI_MESSAGE } from '../../shared/greaterMumbaiServiceArea.js';
 
 const normalizeEdge = (edge) => ({ ...edge, blocked: Boolean(edge.blocked) });
 
@@ -12,6 +13,7 @@ export const getLocations = async () => {
 };
 
 export const addLocation = async (payload) => {
+  validateServiceAreaCoordinates(payload);
   if (USE_MOCK) return mockDb.locations.create(payload);
   const client = getSupabaseClient();
   const { data: { user }, error: authError } = await client.auth.getUser();
@@ -22,11 +24,20 @@ export const addLocation = async (payload) => {
 };
 
 export const updateLocation = async (id, payload) => {
+  validateServiceAreaCoordinates(payload);
   if (USE_MOCK) return mockDb.locations.update(id, payload);
   const { data, error } = await getSupabaseClient().from('locations').update(payload).eq('id', id).select().single();
   throwIfSupabaseError(error);
   return data;
 };
+
+function validateServiceAreaCoordinates(payload) {
+  const hasLatitude = payload.latitude != null && payload.latitude !== '';
+  const hasLongitude = payload.longitude != null && payload.longitude !== '';
+  if (!hasLatitude && !hasLongitude) throw new Error('Choose a map location inside Greater Mumbai.');
+  if (hasLatitude !== hasLongitude) throw new Error('Enter both latitude and longitude, or leave both empty.');
+  if (hasLatitude && !isGreaterMumbaiLocation(payload)) throw new Error(OUTSIDE_GREATER_MUMBAI_MESSAGE);
+}
 
 export const deleteLocation = async (id) => {
   if (USE_MOCK) return mockDb.locations.remove(id);

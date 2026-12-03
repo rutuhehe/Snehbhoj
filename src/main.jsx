@@ -6,6 +6,7 @@ import { ToastProvider } from './context/ToastContext';
 import { AppDataProvider } from './context/AppDataContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { AuthProvider } from './context/AuthContext';
+import 'leaflet/dist/leaflet.css';
 import './styles/variables.css';
 import './styles/global.css';
 

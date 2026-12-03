@@ -1,51 +1,69 @@
-import { useMemo } from 'react';
-import NetworkMap from './NetworkMap';
-import MapLegend from './MapLegend';
-import { collectorColor } from '../../utils/collectors';
-import GoogleNetworkMap from './GoogleNetworkMap';
-import { GOOGLE_MAPS_CONFIGURED } from '../../utils/googleMaps';
+import { useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatMinutes } from '../../utils/format';
+import LeafletMap from './LeafletMapLoader';
+import { getOsrmRoadRoute } from '../../services/osrmService';
 
-function geographicDistanceKm(pathIds, locations) {
-  const coordinates = new Map(locations
-    .filter((location) => location.latitude != null && location.longitude != null)
-    .map((location) => [Number(location.id), [Number(location.latitude), Number(location.longitude)]]));
-  const radians = (degrees) => degrees * Math.PI / 180;
-  let distance = 0;
-  for (let index = 1; index < pathIds.length; index += 1) {
-    const from = coordinates.get(Number(pathIds[index - 1]));
-    const to = coordinates.get(Number(pathIds[index]));
-    if (!from || !to) return null;
-    const [lat1, lon1] = from.map(radians);
-    const [lat2, lon2] = to.map(radians);
-    const raw = Math.sin((lat2 - lat1) / 2) ** 2
-      + Math.cos(lat1) * Math.cos(lat2) * Math.sin((lon2 - lon1) / 2) ** 2;
-    const a = Math.min(1, Math.max(0, raw));
-    distance += 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-  return distance;
-}
-
-// Shows one collector's route on top of the network diagram.
-export default function RouteMap({ locations, edges, route }) {
+export default function RouteMap({ locations, edges = [], collectors = [], route }) {
   const { t, language } = useLanguage();
-  const hasCoordinates = locations.some((location) => location.latitude != null && location.longitude != null);
+  const [roadRoute, setRoadRoute] = useState(null);
+  const [roadStatus, setRoadStatus] = useState('idle');
+  const [roadError, setRoadError] = useState('');
   const pathIds = route?.path_location_ids ?? route?.stops?.map((stop) => stop.location_id) ?? [];
-  const approximateDistance = useMemo(() => geographicDistanceKm(pathIds, locations), [pathIds, locations]);
+  const pathKey = pathIds.map(Number).join(',');
+
+  useEffect(() => {
+    let active = true;
+    setRoadRoute(null);
+    setRoadError('');
+    if (!pathIds.length) {
+      setRoadStatus('empty');
+      return () => { active = false; };
+    }
+
+    const controller = new AbortController();
+    setRoadStatus('loading');
+    getOsrmRoadRoute(pathIds, locations, { signal: controller.signal })
+      .then((result) => {
+        if (!active) return;
+        setRoadRoute(result);
+        setRoadStatus('ready');
+      })
+      .catch((error) => {
+        if (!active) return;
+        setRoadError(error.message);
+        setRoadStatus('error');
+      });
+    return () => { active = false; controller.abort(); };
+  // pathKey intentionally captures the ordered graph path without depending on a new array identity.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathKey, locations]);
+
+  const roadMinutes = roadRoute?.durationSeconds == null ? null : Math.ceil(roadRoute.durationSeconds / 60);
+
   return (
-    // --route-color is picked up by the route line, arrows, stop badges and legend.
-    <div className="route-map" style={route ? { '--route-color': collectorColor(route.collector_id) } : undefined}>
-      {GOOGLE_MAPS_CONFIGURED && hasCoordinates
-        ? <GoogleNetworkMap locations={locations} edges={edges} route={route} showSearch={false} />
-        : <NetworkMap locations={locations} edges={edges} route={route} labelMode="route" />}
-      {route && (
-        <p className="google-network-map__hint">
-          {t('Dijkstra network travel time')}: {formatMinutes(route.total_time, language)}
-          {approximateDistance != null && ` · ${t('Approx. coordinate distance')}: ${approximateDistance.toFixed(1)} km`}
-        </p>
-      )}
-      <MapLegend showRoute />
+    <div className="route-map" style={{ '--route-color': 'var(--route)' }}>
+      {roadStatus === 'loading' && <p className="snehbhoj-map__loading" role="status">{t('Loading OSRM road geometry…')}</p>}
+      {roadStatus === 'error' && <div className="snehbhoj-map__error" role="alert">
+        <strong>{t('Road geometry unavailable')}</strong>
+        <span>{roadError}</span>
+        <span>{t('The Dijkstra path and graph travel time remain valid; no road route is being shown.')}</span>
+      </div>}
+      {roadStatus === 'empty' && <p className="snehbhoj-map__notice" role="status">{t('This route has no path geometry to display.')}</p>}
+      <LeafletMap
+        locations={locations}
+        collectors={collectors}
+        route={route}
+        roadGeometry={roadRoute}
+        fitLocationIds={pathIds}
+        height={420}
+      />
+      {route && <dl className="route-map__metrics">
+        <div><dt>{t('Dijkstra graph cost')}</dt><dd>{formatMinutes(route.total_time, language)}</dd></div>
+        <div><dt>{t('OSRM road distance')}</dt><dd>{roadRoute?.distanceMeters == null ? t(roadStatus === 'loading' ? 'Loading…' : 'Unavailable') : `${(roadRoute.distanceMeters / 1000).toFixed(1)} km`}</dd></div>
+        <div><dt>{t('OSRM estimated road time')}</dt><dd>{roadMinutes == null ? t(roadStatus === 'loading' ? 'Loading…' : 'Unavailable') : formatMinutes(roadMinutes, language)}</dd></div>
+      </dl>}
+      <p className="route-map__note">{t('OSRM provides road geometry and road estimates only. The ordered stops and graph cost come from Dijkstra.')}</p>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import FormField from '../common/FormField';
 import Button from '../common/Button';
 import Banner from '../common/Banner';
 import { useLanguage } from '../../context/LanguageContext';
+import { isGreaterMumbaiLocation } from '../../../shared/greaterMumbaiServiceArea.js';
 
 const EMPTY = { name: '', capacity: '', start_location_id: '', status: 'ACTIVE' };
 const STATUS_OPTIONS = [
@@ -35,7 +36,7 @@ export default function CollectorForm({ locations, locationById, initialValues, 
   });
 
   const { values, errors, handleChange } = form;
-  const options = locations.map((location) => ({
+  const options = locations.filter(isGreaterMumbaiLocation).map((location) => ({
     value: location.id,
     label: `${location.name} (${t(location.type.toLowerCase())})`,
   }));
@@ -62,11 +63,11 @@ export default function CollectorForm({ locations, locationById, initialValues, 
             Cancel
           </Button>
         )}
-        <Button type="submit" icon={editingId ? 'check' : 'plus'} loading={form.saving} disabled={!locations.length}>
+        <Button type="submit" icon={editingId ? 'check' : 'plus'} loading={form.saving} disabled={!options.length}>
           {submitLabel}
         </Button>
       </div>
-      {!locations.length && <p className="field__hint">Add locations first (see Map Setup).</p>}
+      {!options.length && <p className="field__hint">Add a location with coordinates inside Greater Mumbai first (see Map Setup).</p>}
     </form>
   );
 }

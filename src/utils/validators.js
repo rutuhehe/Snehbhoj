@@ -1,4 +1,5 @@
 import { LOCATION_TYPES, TRAVEL_MODES, MAP_SIZE, MAP_PADDING } from './constants.js';
+import { isGreaterMumbaiLocation, OUTSIDE_GREATER_MUMBAI_MESSAGE } from '../../shared/greaterMumbaiServiceArea.js';
 
 // Each validator returns an object of { fieldName: 'message' }. Empty object = valid.
 // Form values arrive as strings straight from the inputs.
@@ -29,7 +30,10 @@ export function validateLocation(values, locations, editingId = null) {
 
   const latitude = text(values.latitude);
   const longitude = text(values.longitude);
-  if (Boolean(latitude) !== Boolean(longitude)) {
+  if (!latitude && !longitude) {
+    errors.latitude = 'Choose a map location inside Greater Mumbai.';
+    errors.longitude = 'Choose a map location inside Greater Mumbai.';
+  } else if (Boolean(latitude) !== Boolean(longitude)) {
     if (!latitude) errors.latitude = 'Enter both latitude and longitude, or leave both empty.';
     if (!longitude) errors.longitude = 'Enter both latitude and longitude, or leave both empty.';
   } else if (latitude && longitude) {
@@ -38,6 +42,10 @@ export function validateLocation(values, locations, editingId = null) {
     }
     if (!isNumber(longitude) || Number(longitude) < -180 || Number(longitude) > 180) {
       errors.longitude = 'Longitude must be between -180 and 180.';
+    }
+    if (!errors.latitude && !errors.longitude && !isGreaterMumbaiLocation({ latitude: Number(latitude), longitude: Number(longitude) })) {
+      errors.latitude = OUTSIDE_GREATER_MUMBAI_MESSAGE;
+      errors.longitude = OUTSIDE_GREATER_MUMBAI_MESSAGE;
     }
   }
   return errors;
@@ -80,9 +88,11 @@ export function validateTiffin(values, locationById) {
 
   if (!values.pickup_id) errors.pickup_id = 'Choose a pickup home.';
   else if (!pickup || pickup.type !== 'HOME') errors.pickup_id = 'Pickup location must be a HOME.';
+  else if (!isGreaterMumbaiLocation(pickup)) errors.pickup_id = OUTSIDE_GREATER_MUMBAI_MESSAGE;
 
   if (!values.dest_id) errors.dest_id = 'Choose a destination office.';
   else if (!dest || dest.type !== 'OFFICE') errors.dest_id = 'Destination must be an OFFICE.';
+  else if (!isGreaterMumbaiLocation(dest)) errors.dest_id = OUTSIDE_GREATER_MUMBAI_MESSAGE;
 
   if (!isPositiveInt(values.deadline_min)) {
     errors.deadline_min = 'Deadline must be a positive whole number of minutes.';
@@ -97,6 +107,8 @@ export function validateCollector(values, locationById) {
   if (!['ACTIVE', 'INACTIVE'].includes(values.status)) errors.status = 'Choose ACTIVE or INACTIVE.';
   if (!values.start_location_id || !locationById.has(Number(values.start_location_id))) {
     errors.start_location_id = 'Choose a valid starting location.';
+  } else if (!isGreaterMumbaiLocation(locationById.get(Number(values.start_location_id)))) {
+    errors.start_location_id = OUTSIDE_GREATER_MUMBAI_MESSAGE;
   }
   return errors;
 }

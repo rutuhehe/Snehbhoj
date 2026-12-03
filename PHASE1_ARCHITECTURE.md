@@ -4,7 +4,7 @@
 
 ## 1. Final architecture
 
-- React 18 + Vite remains the existing application shell. Keep React Router, plain CSS, `react-i18next`, current light/dark themes, and Google Maps integration.
+- React 18 + Vite remains the existing application shell. Keep React Router, plain CSS, `react-i18next`, current light/dark themes, and the Leaflet/OpenStreetMap map integration. OSRM supplies road geometry only; Dijkstra remains the graph optimizer.
 - Supabase Auth owns identities and sessions. The existing `AuthContext`, `AuthPage`, `ProtectedRoute`, and `RoleBasedRoute` are reused and connected to Supabase Auth.
 - A single browser Supabase client performs ordinary CRUD directly against Supabase Postgres. RLS is the authorization boundary for those operations.
 - The Express API is limited to route optimization and authorized route-run persistence. It accepts a Supabase access token, verifies the user and trusted admin role, and uses a request-scoped Supabase client carrying that user's access token for database reads. It does not use a service-role/secret key.
@@ -295,7 +295,7 @@ After computation, Express calls one `persist_route_run` Postgres RPC with the n
 
 Keep existing page-facing service signatures (`getLocations`, `addLocation`, `updateLocation`, `deleteLocation`; edge/tiffin/collector counterparts; `getRuns`, `getRunDetails`, `optimizeRoutes`). Their ordinary CRUD real-mode implementations move to Supabase; `VITE_USE_MOCK=true` continues routing to `mockDb`. Optimization remains Express-only; mock optimization continues to report unavailable and mock history remains empty. Update AppDataContext to clear/reload shared data on user changes without altering the pages' service calls.
 
-Preserve the existing page design, shared components, theme variables, English/Hindi copy, Google Maps sample experience, and SVG map drawing. Do not treat fixed Maps samples as database locations. Add status editing/assignment/ordered-stop controls within the current styling system.
+Preserve the existing page design, shared components, theme variables, English/Hindi copy, and map styling. Production maps display saved coordinates only; do not treat fixed samples as database locations. Add status editing/assignment/ordered-stop controls within the current styling system.
 
 ## 10. Implementation order
 

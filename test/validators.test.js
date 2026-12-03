@@ -11,9 +11,12 @@ const location = {
   longitude: '72.8468',
 };
 
-test('location validation accepts optional paired geographic coordinates', () => {
+test('location validation accepts paired in-area geographic coordinates', () => {
   assert.deepEqual(validateLocation(location, []), {});
-  assert.deepEqual(validateLocation({ ...location, latitude: '', longitude: '' }, []), {});
+  const outsideMumbai = validateLocation({ ...location, latitude: '19.2183', longitude: '72.9781' }, []);
+  assert.equal(outsideMumbai.latitude, 'Please select a location within Greater Mumbai.');
+  const missingCoordinates = validateLocation({ ...location, latitude: '', longitude: '' }, []);
+  assert.equal(missingCoordinates.latitude, 'Choose a map location inside Greater Mumbai.');
 });
 
 test('location validation rejects partial and out-of-range geographic coordinates', () => {
@@ -24,8 +27,8 @@ test('location validation rejects partial and out-of-range geographic coordinate
   assert.equal(outOfRange.latitude, 'Latitude must be between -90 and 90.');
 });
 
-test('collector validation requires an explicit active account status', () => {
-  const locations = new Map([[1, { id: 1 }]]);
+test('collector validation requires an explicit active account status and in-area start', () => {
+  const locations = new Map([[1, { id: 1, latitude: 19.1197, longitude: 72.8468 }]]);
   const valid = { name: 'Ramesh', capacity: '5', start_location_id: '1', status: 'ACTIVE' };
   assert.deepEqual(validateCollector(valid, locations), {});
   assert.equal(validateCollector({ ...valid, status: 'PAUSED' }, locations).status, 'Choose ACTIVE or INACTIVE.');
