@@ -57,7 +57,17 @@ export default function LocationForm({ locations, initialValues, onSubmit, onCan
       <FormField label="Location type" name="type" as="select" options={typeOptions} value={values.type} onChange={handleChange} error={errors.type} />
       <FormField label="Address" name="address" value={values.address} onChange={handleChange} placeholder="Street address or landmark" />
       <p className="muted">Click the OpenStreetMap map to set latitude and longitude. The address field remains manual.</p>
-      <LeafletMap locations={locations} onMapPick={handleMapPick} onMapPickRejected={setMapPickError} height={240} className="location-form__map" />
+      <LeafletMap
+        locations={locations}
+        selectedLocationId={editingId}
+        selectedCoordinates={values.latitude !== '' && values.longitude !== ''
+          ? { latitude: Number(values.latitude), longitude: Number(values.longitude) }
+          : null}
+        onMapPick={handleMapPick}
+        onMapPickRejected={setMapPickError}
+        height={240}
+        className="location-form__map"
+      />
       {mapPickError && <p className="text-danger" role="alert">{mapPickError}</p>}
       <div className="form__row">
         <FormField

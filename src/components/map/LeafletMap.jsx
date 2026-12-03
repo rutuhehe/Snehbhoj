@@ -3,7 +3,7 @@ import { divIcon, latLngBounds } from 'leaflet';
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import EmptyState from '../common/EmptyState';
 import { useLanguage } from '../../context/LanguageContext';
-import { isGreaterMumbaiLocation, isWithinGreaterMumbai, segmentStaysWithinGreaterMumbai, OUTSIDE_GREATER_MUMBAI_MESSAGE } from '../../../shared/greaterMumbaiServiceArea.js';
+import { isGreaterMumbaiLocation, resolveGreaterMumbaiMapPick, segmentStaysWithinGreaterMumbai, OUTSIDE_GREATER_MUMBAI_MESSAGE } from '../../../shared/greaterMumbaiServiceArea.js';
 import { GREATER_MUMBAI_CENTER_LEAFLET, GREATER_MUMBAI_MAP_BOUNDS, GREATER_MUMBAI_MAX_ZOOM, GREATER_MUMBAI_MIN_ZOOM } from '../../config/greaterMumbaiMap.js';
 
 function validLocations(locations) {
@@ -78,13 +78,12 @@ function ResizeMap() {
 function PickCoordinates({ onMapPick, onMapPickRejected }) {
   useMapEvents({
     click(event) {
-      const latitude = Number(event.latlng.lat.toFixed(6));
-      const longitude = Number(event.latlng.lng.toFixed(6));
-      if (!isWithinGreaterMumbai(latitude, longitude)) {
+      const selection = resolveGreaterMumbaiMapPick(event.latlng.lat, event.latlng.lng);
+      if (!selection) {
         onMapPickRejected?.(OUTSIDE_GREATER_MUMBAI_MESSAGE);
         return;
       }
-      onMapPick?.({ latitude, longitude });
+      onMapPick?.(selection);
     },
   });
   return null;
@@ -105,6 +104,7 @@ export default function LeafletMap({
   connections = [],
   route = null,
   roadGeometry = null,
+  selectedCoordinates = null,
   selectedLocationId = null,
   fitLocationIds = null,
   focusLocationId = null,
@@ -125,6 +125,10 @@ export default function LeafletMap({
     : mappedLocations, [mappedLocations, visibleLocationIds]);
   const locationsById = useMemo(() => new Map(displayedLocations.map((location) => [Number(location.id), location])), [displayedLocations]);
   const focusedLocation = displayedLocations.find((location) => Number(location.id) === Number(focusLocationId));
+  const showSelectedCoordinate = selectedCoordinates
+    && isGreaterMumbaiLocation(selectedCoordinates)
+    && !displayedLocations.some((location) => Number(location.latitude) === Number(selectedCoordinates.latitude)
+      && Number(location.longitude) === Number(selectedCoordinates.longitude));
   const roadCoordinates = roadGeometry?.coordinates ?? [];
   const graphLines = useMemo(() => {
     if (!showConnections) return [];
@@ -179,6 +183,14 @@ export default function LeafletMap({
         ))}
         {roadCoordinates.length > 1 && <Polyline positions={roadCoordinates.map(([longitude, latitude]) => [latitude, longitude])}
           pathOptions={{ color: 'var(--route)', weight: 6, opacity: 0.9 }} />}
+        {showSelectedCoordinate && <Marker
+          key="selected-coordinate"
+          position={[Number(selectedCoordinates.latitude), Number(selectedCoordinates.longitude)]}
+          icon={locationIcon('location-selected is-active', '+')}
+          interactive={false}
+          keyboard={false}
+          zIndexOffset={1000}
+        />}
         {displayedLocations.map((location) => {
           const presentation = markerPresentation(location, collectors, route);
           const active = Number(selectedLocationId) === Number(location.id);

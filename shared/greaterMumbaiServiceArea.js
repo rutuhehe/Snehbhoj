@@ -96,3 +96,11 @@ export function pathStaysWithinGreaterMumbai(coordinates) {
 export function isGreaterMumbaiLocation(location) {
   return isWithinGreaterMumbai(location?.latitude, location?.longitude);
 }
+
+export function resolveGreaterMumbaiMapPick(latitude, longitude) {
+  const selectedLatitude = Number(Number(latitude).toFixed(6));
+  const selectedLongitude = Number(Number(longitude).toFixed(6));
+  return isWithinGreaterMumbai(selectedLatitude, selectedLongitude)
+    ? { latitude: selectedLatitude, longitude: selectedLongitude }
+    : null;
+}

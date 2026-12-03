@@ -5,12 +5,22 @@
 
 begin;
 
--- Require PostGIS to already be installed. Resolve its schema dynamically in helpers below;
--- do not install or relocate extensions as a side effect of this migration.
+-- The Dabbawala project reports PostGIS as available but not installed. Install it only
+-- when this proposal is explicitly applied, in Supabase's existing dedicated extensions schema.
+create extension if not exists postgis with schema extensions;
+
+-- Resolve the installed schema dynamically below and fail if it was installed elsewhere.
 do $$
+declare
+  v_postgis_schema text;
 begin
-  if not exists (select 1 from pg_catalog.pg_extension where extname = 'postgis') then
-    raise exception 'PostGIS must be installed before applying Greater Mumbai geofence validation';
+  select n.nspname into v_postgis_schema
+  from pg_catalog.pg_extension e
+  join pg_catalog.pg_namespace n on n.oid = e.extnamespace
+  where e.extname = 'postgis';
+
+  if v_postgis_schema is distinct from 'extensions' then
+    raise exception 'PostGIS must be installed in the extensions schema; found %', v_postgis_schema;
   end if;
 end;
 $$;

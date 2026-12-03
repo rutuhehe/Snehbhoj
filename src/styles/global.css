@@ -5060,6 +5060,9 @@ html[lang='en'] .about-page__story {
   background: var(--sorting-marker);
   color: var(--sorting-marker-ink);
 }
+.snehbhoj-map-marker--location-selected > span {
+  background: var(--route);
+}
 .snehbhoj-map-marker--collector-start > span,
 .snehbhoj-map-marker--route-start > span {
   background: var(--orange-700);
