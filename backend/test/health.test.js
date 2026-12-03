@@ -23,3 +23,14 @@ test('POST /api/optimize rejects requests without a Supabase bearer token', asyn
   assert.equal(response.status, 401);
   assert.match((await response.json()).error.message, /access token/i);
 });
+
+test('CORS accepts the Vercel origin when the configured origin has a trailing slash', async (t) => {
+  const server = createServer(createApp({ env: { FRONTEND_ORIGINS: 'https://snehbhoj.vercel.app/' } }));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/health`, {
+    headers: { Origin: 'https://snehbhoj.vercel.app' },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('access-control-allow-origin'), 'https://snehbhoj.vercel.app');
+});

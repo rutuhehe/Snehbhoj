@@ -7,7 +7,13 @@
 
 const environment = import.meta.env ?? {};
 const localApiFallback = environment.DEV ? 'http://localhost:5000/api' : '';
-export const API_BASE_URL = (environment.VITE_API_BASE_URL || localApiFallback).replace(/\/+$/, '');
+export function normalizeApiBaseUrl(value) {
+  const baseUrl = String(value ?? '').trim().replace(/\/+$/, '');
+  if (!baseUrl || /\/api$/i.test(baseUrl)) return baseUrl;
+  return `${baseUrl}/api`;
+}
+
+export const API_BASE_URL = normalizeApiBaseUrl(environment.VITE_API_BASE_URL || localApiFallback);
 
 // The mock switch only applies in local development; production builds always use real services.
 export const USE_MOCK = Boolean(environment.DEV) && String(environment.VITE_USE_MOCK ?? 'true').toLowerCase() !== 'false';

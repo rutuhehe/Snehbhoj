@@ -7,7 +7,7 @@ import { calculateAndPersistRun } from './optimize.js';
 export function allowedOrigins(env = process.env) {
   return (env.FRONTEND_ORIGINS || env.FRONTEND_ORIGIN || 'http://localhost:5173')
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 }
 
