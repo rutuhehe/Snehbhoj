@@ -5,11 +5,12 @@
 //
 // Used only for the Express route optimizer; normal CRUD and Auth use Supabase directly.
 
-const localApiFallback = import.meta.env.DEV ? 'http://localhost:5000/api' : '';
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || localApiFallback).replace(/\/+$/, '');
+const environment = import.meta.env ?? {};
+const localApiFallback = environment.DEV ? 'http://localhost:5000/api' : '';
+export const API_BASE_URL = (environment.VITE_API_BASE_URL || localApiFallback).replace(/\/+$/, '');
 
 // The mock switch only applies in local development; production builds always use real services.
-export const USE_MOCK = Boolean(import.meta.env.DEV) && String(import.meta.env.VITE_USE_MOCK ?? 'true').toLowerCase() !== 'false';
+export const USE_MOCK = Boolean(environment.DEV) && String(environment.VITE_USE_MOCK ?? 'true').toLowerCase() !== 'false';
 
 export class ApiError extends Error {
   constructor(message, status = 0, details = null) {
@@ -45,7 +46,7 @@ export async function request(path, { method = 'GET', body, headers = {} } = {})
     });
   } catch {
     throw new ApiError(
-      `Cannot reach the Dabbawala server at ${API_BASE_URL}. Check that the backend is running, or set VITE_USE_MOCK=true.`,
+      `Cannot reach the स्नेहbhoj server at ${API_BASE_URL}. Check that the backend is running, or set VITE_USE_MOCK=true.`,
     );
   }
 

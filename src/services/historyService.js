@@ -2,27 +2,47 @@ import { USE_MOCK } from './api';
 import { mockDb } from './mockDb';
 import { getSupabaseClient, throwIfSupabaseError } from './supabaseClient';
 
-export async function getRuns() {
+export async function getRuns({ collectorOnly = false } = {}) {
   if (USE_MOCK) return mockDb.runs.list();
-  const { data, error } = await getSupabaseClient()
+  const client = getSupabaseClient();
+  const { data, error } = await client
     .from('route_runs')
-    .select('id, created_at, collector_count, tiffin_count, total_time_min')
+    .select(collectorOnly ? 'id, created_at' : 'id, created_at, collector_count, tiffin_count, total_time_min')
     .order('created_at', { ascending: false });
   throwIfSupabaseError(error);
-  return data.map((run) => ({
+  if (!collectorOnly) {
+    return (data ?? []).map((run) => ({
+      ...run,
+      optimized_time: run.total_time_min,
+    }));
+  }
+
+  const { data: details, error: detailError } = await client
+    .from('route_run_details')
+    .select('run_id, tiffin_count, total_time_min');
+  throwIfSupabaseError(detailError);
+
+  const totalsByRun = new Map();
+  for (const detail of details ?? []) {
+    const total = totalsByRun.get(detail.run_id) ?? { collector_count: 0, tiffin_count: 0, optimized_time: 0 };
+    total.collector_count += 1;
+    total.tiffin_count += detail.tiffin_count;
+    total.optimized_time += detail.total_time_min;
+    totalsByRun.set(detail.run_id, total);
+  }
+
+  return (data ?? []).filter((run) => totalsByRun.has(run.id)).map((run) => ({
     ...run,
-    optimized_time: run.total_time_min,
-    collector_count: run.collector_count,
-    tiffin_count: run.tiffin_count,
+    ...totalsByRun.get(run.id),
   }));
 }
 
-export async function getRunDetails(id) {
+export async function getRunDetails(id, { collectorOnly = false } = {}) {
   if (USE_MOCK) return mockDb.runs.get(id);
   const client = getSupabaseClient();
   const { data: run, error: runError } = await client
     .from('route_runs')
-    .select('id, created_at, collector_count, tiffin_count, total_time_min')
+    .select(collectorOnly ? 'id, created_at' : 'id, created_at, collector_count, tiffin_count, total_time_min')
     .eq('id', id)
     .single();
   throwIfSupabaseError(runError);
@@ -39,7 +59,9 @@ export async function getRunDetails(id) {
     return {
       run_id: run.id,
       created_at: run.created_at,
-      summary: { optimized_time: run.total_time_min, collectors_used: run.collector_count, tiffins_assigned: run.tiffin_count },
+      summary: collectorOnly
+        ? { optimized_time: 0, collectors_used: 0, tiffins_assigned: 0 }
+        : { optimized_time: run.total_time_min, collectors_used: run.collector_count, tiffins_assigned: run.tiffin_count },
       routes: [],
       warnings: [],
     };
@@ -93,10 +115,21 @@ export async function getRunDetails(id) {
     deadline_min: warning.deadline_min,
     delay_min: warning.delay_min,
   }));
+  const summary = collectorOnly
+    ? {
+        optimized_time: details.reduce((sum, detail) => sum + detail.total_time_min, 0),
+        collectors_used: details.length,
+        tiffins_assigned: details.reduce((sum, detail) => sum + detail.tiffin_count, 0),
+      }
+    : {
+        optimized_time: run.total_time_min,
+        collectors_used: run.collector_count,
+        tiffins_assigned: run.tiffin_count,
+      };
   return {
     run_id: run.id,
     created_at: run.created_at,
-    summary: { optimized_time: run.total_time_min, collectors_used: run.collector_count, tiffins_assigned: run.tiffin_count },
+    summary,
     routes,
     warnings,
   };

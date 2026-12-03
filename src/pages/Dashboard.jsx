@@ -3,9 +3,11 @@ import Icon from '../components/common/Icon';
 import MapLegend from '../components/map/MapLegend';
 import NetworkMap from '../components/map/NetworkMap';
 import ImageTrail from '../components/dashboard/ImageTrail';
+import GoogleNetworkMap from '../components/map/GoogleNetworkMap';
 import waterfrontBanner from '../../images/Mumbai Dabbawala Waterfront Journey.png';
 import { useAppData } from '../context/AppDataContext';
 import { useLanguage } from '../context/LanguageContext';
+import { GOOGLE_MAPS_CONFIGURED } from '../utils/googleMaps';
 
 const HOW_STEPS = [
   { icon: 'pickup', title: 'home.step.pickup.title', text: 'home.step.pickup.text' },
@@ -183,7 +185,9 @@ export default function Dashboard() {
               {hasNetwork ? t('home.network.illustrative') : t('home.network.sample_label')}
             </span>
           </div>
-          <NetworkMap locations={previewLocations} edges={previewEdges} labelMode="all" />
+          {GOOGLE_MAPS_CONFIGURED && previewLocations.some((location) => location.latitude != null && location.longitude != null)
+            ? <GoogleNetworkMap locations={previewLocations} edges={previewEdges} showSearch={false} height={320} />
+            : <NetworkMap locations={previewLocations} edges={previewEdges} labelMode="all" />}
           <MapLegend />
         </div>
       </section>

@@ -4,14 +4,14 @@ import useTheme from '../../hooks/useTheme';
 import { NavLink } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { ABOUT_ITEM, HOME_ITEM, ORDER_ITEM, ORDER_MENU_ITEMS } from '../../utils/navigation';
+import { ABOUT_ITEM, HOME_ITEM, ORDER_ITEM, getRoleOrderMenuItems } from '../../utils/navigation';
 import { useAuth } from '../../context/AuthContext';
 
 export default function Header({ onMenuClick }) {
   const { theme, preference, setPreference } = useTheme();
   const { language, setLanguage, t } = useLanguage();
   const { roles, logout } = useAuth();
-  const menuItems = roles.includes('ADMIN') ? ORDER_MENU_ITEMS : [ORDER_ITEM];
+  const menuItems = getRoleOrderMenuItems(roles);
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
 
@@ -31,7 +31,7 @@ export default function Header({ onMenuClick }) {
       </button>
       <div className="topbar__brand">
         <Logo />
-        <strong>Dabbawala</strong>
+        <strong>स्नेहbhoj</strong>
       </div>
       <nav className="topbar__nav" aria-label={t('nav.label')}>
         <NavLink

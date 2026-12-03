@@ -23,8 +23,9 @@ export default function TiffinForm({ locations, locationById, initialValues, onS
   });
 
   const { values, errors, handleChange } = form;
-  const homeOptions = locations.filter((l) => l.type === 'HOME').map((l) => ({ value: l.id, label: l.name }));
-  const officeOptions = locations.filter((l) => l.type === 'OFFICE').map((l) => ({ value: l.id, label: l.name }));
+  const locationLabel = (location) => `${location.name}${location.address ? ` — ${location.address}` : ''}`;
+  const homeOptions = locations.filter((l) => l.type === 'HOME').map((l) => ({ value: l.id, label: locationLabel(l) }));
+  const officeOptions = locations.filter((l) => l.type === 'OFFICE').map((l) => ({ value: l.id, label: locationLabel(l) }));
   const missingLocations = !homeOptions.length || !officeOptions.length;
 
   return (

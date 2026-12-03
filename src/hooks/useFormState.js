@@ -17,6 +17,11 @@ export default function useFormState({ initialValues, validate, toPayload, onSub
     setErrors((current) => (current[name] ? { ...current, [name]: undefined } : current));
   }, []);
 
+  const setFieldValue = useCallback((name, value) => {
+    setValues((current) => ({ ...current, [name]: value }));
+    setErrors((current) => (current[name] ? { ...current, [name]: undefined } : current));
+  }, []);
+
   const reset = useCallback(() => {
     setValues(initialValues);
     setErrors({});
@@ -44,5 +49,5 @@ export default function useFormState({ initialValues, validate, toPayload, onSub
     }
   };
 
-  return { values, errors, saving, submitError, handleChange, handleSubmit, reset };
+  return { values, errors, saving, submitError, handleChange, handleSubmit, reset, setFieldValue };
 }

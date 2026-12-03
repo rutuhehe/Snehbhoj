@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../context/ToastContext';
 import useLocationLookup from '../hooks/useLocationLookup';
@@ -10,7 +10,6 @@ import EmptyState from '../components/common/EmptyState';
 import TiffinForm from '../components/tiffins/TiffinForm';
 import TiffinTable from '../components/tiffins/TiffinTable';
 import Icon from '../components/common/Icon';
-import OrderRequestForm from '../components/tiffins/OrderRequestForm';
 import { addTiffin, assignTiffin, updateTiffin, deleteTiffin } from '../services/tiffinService';
 import { tiffinLabel } from '../utils/format';
 import { useLanguage } from '../context/LanguageContext';
@@ -20,6 +19,8 @@ const FILTERS = [
   { value: 'ALL', label: 'All' },
   { value: 'PENDING', label: 'Pending' },
   { value: 'ASSIGNED', label: 'Assigned' },
+  { value: 'PICKED_UP', label: 'Picked up' },
+  { value: 'IN_TRANSIT', label: 'In transit' },
   { value: 'DELIVERED', label: 'Delivered' },
 ];
 
@@ -34,9 +35,17 @@ export default function TiffinOrders() {
   const { roles } = useAuth();
   const isAdmin = roles.includes('ADMIN');
   const isCollector = roles.includes('COLLECTOR');
-  const { locations, tiffins, refresh } = useAppData();
+  const { locations, tiffins, collectors, refresh } = useAppData();
   const { showToast } = useToast();
   const { locationById, locationName } = useLocationLookup();
+
+  useEffect(() => {
+    let active = true;
+    refresh('locations').catch((error) => {
+      if (active) showToast(error.message || t('Could not load locations.'), 'error');
+    });
+    return () => { active = false; };
+  }, [refresh, showToast, t]);
 
   const [filter, setFilter] = useState('ALL');
   const [editing, setEditing] = useState(null);
@@ -76,11 +85,18 @@ export default function TiffinOrders() {
       showToast(error.message, 'error');
     }
   };
-  const handleDeliver = async (order) => {
+  const handleProgress = async (order) => {
+    const nextStatus = {
+      ASSIGNED: 'PICKED_UP',
+      PICKED_UP: 'IN_TRANSIT',
+      IN_TRANSIT: 'DELIVERED',
+    }[order.status];
+    if (!nextStatus) return;
     try {
-      await updateTiffin(order.id, { status: 'DELIVERED' });
+      await updateTiffin(order.id, { status: nextStatus });
       await refresh('tiffins');
-      showToast(t('Tiffin marked delivered.'));
+      const statusLabel = { PICKED_UP: 'Picked up', IN_TRANSIT: 'In transit', DELIVERED: 'Delivered' }[nextStatus];
+      showToast(t('Tiffin status updated to {status}.', { status: t(statusLabel) }));
     } catch (error) {
       showToast(error.message, 'error');
     }
@@ -102,7 +118,13 @@ export default function TiffinOrders() {
           <h2 id="order-request-title">{t('orders.request.title')}</h2>
           <p>{t('orders.request.description')}</p>
         </div>
-        {!isCollector && <OrderRequestForm />}
+        {!isCollector && !isAdmin && (
+          <div className="order-request__form">
+            <p>{t('Choose an approved pickup home and delivery office. New addresses need administrator approval first.')}</p>
+            <TiffinForm locations={locations} locationById={locationById} onSubmit={handleAdd} submitLabel="Place tiffin order" />
+            <Link className="home-inline-link" to="/maps">{t('Submit a new delivery address')}</Link>
+          </div>
+        )}
       </section>
 
       <section className="orders-information" aria-labelledby="orders-information-title">
@@ -129,7 +151,7 @@ export default function TiffinOrders() {
         </div>
       </nav>
 
-      <details className="orders-manager">
+      <details className="orders-manager" open={!isAdmin && !isCollector}>
         <summary>
           <span>
             <strong>{t('orders.manager.title')}</strong>
@@ -169,7 +191,7 @@ export default function TiffinOrders() {
                     isAdmin={isAdmin}
                     isCollector={isCollector}
                     onAssign={handleAssign}
-                    onDeliver={handleDeliver}
+                    onProgress={handleProgress}
                     onEdit={setEditing}
                     onDelete={setDeleting}
                   />

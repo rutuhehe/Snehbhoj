@@ -1,13 +1,13 @@
-# Dabbawala
+# Snehbhoj
 
-**Dabbawala Route Optimizer** — *Smarter Routes. Faster Deliveries.*
+**स्नेहbhoj Route Optimizer** — *Smarter Routes. Faster Deliveries.*
 
 The frontend for an MCA Data Structures and Algorithms group project. It lets a user build a small
 delivery network (homes, railway stations, offices), enter tiffin orders and collectors, and request route
 optimisation. The approved routing design uses Dijkstra between admin-ordered stops; it does not assign
 collectors or choose the order of multiple delivery stops.
 
-The app also presents a bilingual (English / हिन्दी) Mumbai Dabbawala homepage and About section using the included
+The app also presents a bilingual (English / हिन्दी) Snehbhoj homepage and About section inspired by Mumbai's Dabbawala network using the included
 campaign artwork. The language switcher localizes the shared navigation, dashboard, management
 forms and tables, route results, dialogs, status labels and run history.
 
@@ -36,6 +36,8 @@ Other scripts: `npm run build` (production build into `dist/`) and `npm run prev
 | `VITE_USE_MOCK=false` | Uses Supabase directly for CRUD and Auth; calls the Express API at `VITE_API_BASE_URL` for optimization. |
 
 Copy `.env.example` to `.env`, set the Supabase URL and publishable key, then restart `npm run dev`.
+For the local Express API, set the same Supabase URL and publishable key in `backend/.env`, then run `npm run dev` from `backend/`.
+Do not use a Supabase secret/service-role key in either file.
 Deployment settings are in **[DEPLOYMENT.md](DEPLOYMENT.md)**. The approved database, auth and route contract is in
 **[PHASE1_ARCHITECTURE.md](PHASE1_ARCHITECTURE.md)**.
 
@@ -44,18 +46,29 @@ Run History stay empty until the real backend is connected.
 
 ## Google Maps setup
 
-The **Maps** page uses the Google Maps JavaScript API, Places autocomplete and Routes directions. Add
+The **Maps**, **Map Setup**, **Dashboard** and route-history/results pages can use the Google Maps JavaScript API and Places autocomplete. Add
 `VITE_GOOGLE_MAPS_API_KEY` to `.env`, then enable the Maps JavaScript API, Places API and Routes API for the Google Cloud
-project. Restrict the browser key to your deployed website's HTTP referrers and to only those APIs. A map ID can be
+project. This is a browser key, so restrict it to your deployed website's HTTP referrers and to only the required APIs;
+never put a server or service-role secret in a `VITE_` variable. Saved locations with latitude and longitude appear with
+their saved connections; admins can search/click the map to set coordinates. Customers may submit new addresses and
+collectors may report missing locations, address corrections or inaccessible connections. These submissions remain
+unverified until an admin approves them, and approval is the only submission workflow that can change the master network.
+The tiffin order form only offers approved saved homes and offices.
+
+Route Results and Run History draw the persisted `path_location_ids` produced by the backend's own adjacency-list
+Dijkstra/Min-Heap calculation. Google Maps only displays that ordered path; it does not calculate the optimizer route.
+The map may show an approximate straight-line geographic distance when coordinates are available; travel time comes
+from the graph's edge weights. If no saved locations have geographic coordinates, the Maps page displays clearly labeled
+illustrative sample locations and sample driving routes. Google driving distances and times apply only to those samples,
+not to the configured Dijkstra network or delivery ETAs. A map ID can be
 provided as `VITE_GOOGLE_MAPS_MAP_ID`; without one the page uses Google's demo map ID for development. Advanced Markers
 require a map ID, and Google does not allow JSON `styles` with map IDs, so the page selects Google's map `colorScheme`
 and reinitializes only the map instance when the site theme changes. For a custom warm appearance, configure the map ID
 with light and dark Cloud Styling variants. The demo ID is not intended for production.
 
-The shown pickup, sorting and delivery points are explicitly illustrative examples, not verified Dabbawala facilities,
-real orders or live tracking. The existing network data contains diagram coordinates rather than geographic coordinates,
-so no real order locations or optimized delivery routes are implied. Google driving distances and times, when available,
-are estimates between those sample points only.
+Sample pickup, sorting and delivery points are explicitly illustrative examples, not verified Dabbawala facilities,
+real orders or live tracking. Stored-network connections are shown as straight geographic lines and do not imply road
+directions or live tracking.
 
 ## Deploying
 
@@ -66,12 +79,12 @@ See **[DEPLOYMENT.md](DEPLOYMENT.md)** for Vercel and Render steps.
 | Page | What it does |
 | --- | --- |
 | Dashboard | Illustrated dabbawala campaign trail, English/Hindi switch, overview cards, network map, latest optimisation |
-| Maps | Google map, Places search, location filters, illustrative sample routes and route directions |
-| Map Setup | Add / edit / delete locations and connections, block or unblock a road, interactive SVG network map |
-| Tiffin Orders | Add / edit / delete orders with validation, filter by status |
-| Collectors | Add / edit / delete collectors with capacity and start location |
-| Route Results | Admin order assignments and ordered stops, Dijkstra results, collector route cards, route map and deadline warnings |
-| Run History | Earlier runs, view details, open a run in Route Results |
+| Maps | Google map, Places search, geolocated saved network markers/connections, customer address submissions, collector network reports |
+| Map Setup | Manage verified locations/connections, review submissions, block or unblock connections, map search and coordinate picker |
+| Tiffin Orders | Customer orders from approved locations; admin assignment; collector status flow: Assigned → Picked Up → In Transit → Delivered |
+| Collectors | Add / edit / delete collectors with account status, capacity and start location |
+| Route Results | Admin order assignments and ordered stops, Dijkstra results, colored collector routes and deadline warnings |
+| Run History | Admins see all runs; collectors see their assigned runs with route maps and persisted stop details |
 
 ## Project structure
 
@@ -82,7 +95,7 @@ src/
     dashboard/   ImageTrail (campaign poster cards)
     common/      Button, Modal, ConfirmDialog, FormField, StatusBadge, EmptyState,
                  LoadingState, StatCard, Banner, Icon
-    map/         NetworkMap (SVG), RouteMap, MapLegend
+    map/         GoogleNetworkMap, NetworkSubmissions, NetworkMap (SVG fallback), RouteMap, MapLegend
     locations/   LocationForm/Table, ConnectionForm/Table
     tiffins/     TiffinForm, TiffinTable
     collectors/  CollectorForm, CollectorTable
@@ -100,7 +113,8 @@ How the pieces fit:
 - **Pages** call **services**; they never use `fetch` or mock data directly.
 - **Services** choose mock or real API with one `USE_MOCK` check per call.
 - **`mockDb.js`** is the only place that pretends to be a backend (CRUD + basic validation). It contains no routing algorithm.
-- The Map Setup network remains a plain SVG diagram. The Maps page is a separate Google Maps integration.
+- Google Maps is a visualization/search layer; optimizer output always comes from the backend's Dijkstra implementation.
+- Supabase RLS and database triggers enforce role-scoped network review, collector status progression and assignment capacity.
 
 ## Light and dark mode
 
@@ -113,4 +127,12 @@ Devanagari; campaign poster artwork remains unchanged.
 
 ## Tech
 
-React 18, Vite, React Router, Supabase JS client dependency, plain CSS, SVG, Fetch API. No UI framework and no map library. Supabase client usage is planned for a later phase.
+React 18, Vite, React Router, Supabase Auth/PostgreSQL, Express.js, plain CSS, SVG, Fetch API and Google Maps JavaScript API.
+The browser Supabase client handles authenticated CRUD under RLS; Express verifies Supabase tokens and handles Dijkstra optimization and atomic route-run persistence.
+
+## Database updates and tests
+
+Apply the current schema to the linked Supabase project with `supabase db push`; this includes
+`supabase/migrations/20261204120000_network_submissions_and_delivery_progress.sql` for verified location submissions,
+delivery status history, capacity enforcement and collector progression. Review the target project before applying
+migrations. Run frontend checks with `node --test test/*.test.js` and backend checks with `cd backend && npm test`.

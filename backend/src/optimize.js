@@ -136,7 +136,7 @@ export async function calculateAndPersistRun({ supabase, assignments }) {
   const [locationsResult, connectionsResult, collectorsResult, ordersResult] = await Promise.all([
     supabase.from('locations').select('id, name, type'),
     supabase.from('connections').select('id, from_id, to_id, time_min, blocked'),
-    supabase.from('collectors').select('id, name, capacity, start_location_id').in('id', collectorIds),
+    supabase.from('collectors').select('id, name, capacity, start_location_id, status').in('id', collectorIds),
     supabase.from('tiffin_orders').select('id, pickup_id, dest_id, collector_id, deadline_min, status').in('id', assignedOrderIds),
   ]);
   for (const result of [locationsResult, connectionsResult, collectorsResult, ordersResult]) {
@@ -157,6 +157,7 @@ export async function calculateAndPersistRun({ supabase, assignments }) {
 
   for (const assignment of assignments) {
     const collector = collectorById.get(Number(assignment.collector_id));
+    if (collector.status !== 'ACTIVE') invalid(`Collector ${collector.name} is inactive and cannot be assigned a route.`);
     const tiffinIds = assignment.tiffin_order_ids.map(Number);
     if (!tiffinIds.length) invalid(`Collector ${collector.id} has no assigned tiffin orders.`);
     if (tiffinIds.length > Number(collector.capacity)) invalid(`Collector ${collector.name} exceeds carrying capacity.`);

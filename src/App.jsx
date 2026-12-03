@@ -62,6 +62,8 @@ export default function App() {
           <Route path="map-setup" element={<MapSetup />} />
           <Route path="collectors" element={<Collectors />} />
           <Route path="route-results" element={<RouteResults />} />
+        </Route>
+        <Route element={<RoleBasedRoute allowedRoles={['ADMIN', 'COLLECTOR']} />}>
           <Route path="run-history" element={<RunHistory />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

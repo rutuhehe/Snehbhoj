@@ -14,11 +14,11 @@ const connections = [
   { id: 3, from_id: 2, to_id: 3, time_min: 3, blocked: false },
   { id: 4, from_id: 1, to_id: 2, time_min: 20, blocked: true },
 ];
-const collectors = [{ id: 7, name: 'Collector', capacity: 2, start_location_id: 1 }];
+const collectors = [{ id: 7, name: 'Collector', capacity: 2, start_location_id: 1, status: 'ACTIVE' }];
 const orders = [{ id: 31, pickup_id: 2, dest_id: 3, collector_id: 7, deadline_min: 4, status: 'ASSIGNED' }];
 
-function fakeSupabase(orderRows = orders) {
-  const tables = { locations, connections, collectors, tiffin_orders: orderRows, route_runs: [{ id: 88, created_at: '2026-01-01T00:00:00.000Z' }] };
+function fakeSupabase(orderRows = orders, collectorRows = collectors) {
+  const tables = { locations, connections, collectors: collectorRows, tiffin_orders: orderRows, route_runs: [{ id: 88, created_at: '2026-01-01T00:00:00.000Z' }] };
   let persisted = null;
   const from = (name) => {
     const query = {
@@ -71,5 +71,18 @@ test('route validation rejects an order assigned to another collector before per
       { sequence: 2, location_id: 3, action: 'DROP', tiffin_order_ids: [31] },
     ] }],
   }), /assigned to collector/i);
+  assert.equal(supabase.getPersisted(), null);
+});
+
+test('route validation rejects an inactive collector before persistence', async () => {
+  const supabase = fakeSupabase(orders, [{ ...collectors[0], status: 'INACTIVE' }]);
+  await assert.rejects(() => calculateAndPersistRun({
+    supabase,
+    assignments: [{ collector_id: 7, tiffin_order_ids: [31], stops: [
+      { sequence: 0, location_id: 1, action: 'START', tiffin_order_ids: [] },
+      { sequence: 1, location_id: 2, action: 'PICKUP', tiffin_order_ids: [31] },
+      { sequence: 2, location_id: 3, action: 'DROP', tiffin_order_ids: [31] },
+    ] }],
+  }), /inactive/i);
   assert.equal(supabase.getPersisted(), null);
 });

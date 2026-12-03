@@ -15,22 +15,34 @@ const loaders = {
   edges: getEdges,
   tiffins: getTiffins,
   collectors: getCollectors,
-  // Run history is optional: if it cannot be read, the rest of the app must still work.
-  latestResult: () => getLatestResult().catch(() => null),
 };
 
 export function AppDataProvider({ children }) {
-  const { user, isLoading: authLoading } = useAuth();
+  const { user, roles, isLoading: authLoading } = useAuth();
   const roleKey = user?.roles?.join('|') ?? '';
+  const collectorOnly = roles.includes('COLLECTOR');
   const [data, setData] = useState({ locations: [], edges: [], tiffins: [], collectors: [], latestResult: null });
   const [status, setStatus] = useState('loading'); // loading | ready | error
   const [loadError, setLoadError] = useState('');
+  const [latestResultError, setLatestResultError] = useState('');
 
   const refresh = useCallback(async (...keys) => {
-    const wanted = keys.length ? keys : Object.keys(loaders);
-    const entries = await Promise.all(wanted.map(async (key) => [key, await loaders[key]()]));
+    const wanted = keys.length ? keys : [...Object.keys(loaders), 'latestResult'];
+    const entries = await Promise.all(wanted.map(async (key) => {
+      if (key === 'latestResult') {
+        try {
+          const result = await getLatestResult({ collectorOnly });
+          setLatestResultError('');
+          return [key, result];
+        } catch (error) {
+          setLatestResultError(error instanceof Error ? error.message : String(error));
+          return [key, null];
+        }
+      }
+      return [key, await loaders[key]()];
+    }));
     setData((current) => ({ ...current, ...Object.fromEntries(entries) }));
-  }, []);
+  }, [collectorOnly]);
 
   const initialLoad = useCallback(async () => {
     setStatus('loading');
@@ -50,17 +62,21 @@ export function AppDataProvider({ children }) {
       setData({ locations: [], edges: [], tiffins: [], collectors: [], latestResult: null });
       setStatus('ready');
       setLoadError('');
+      setLatestResultError('');
       return;
     }
     setData({ locations: [], edges: [], tiffins: [], collectors: [], latestResult: null });
     initialLoad();
   }, [authLoading, user?.id, roleKey, initialLoad]);
 
-  const setLatestResult = useCallback((result) => setData((c) => ({ ...c, latestResult: result })), []);
+  const setLatestResult = useCallback((result) => {
+    setData((current) => ({ ...current, latestResult: result }));
+    setLatestResultError('');
+  }, []);
 
   const value = useMemo(
-    () => ({ ...data, status, loadError, refresh, retryLoad: initialLoad, setLatestResult }),
-    [data, status, loadError, refresh, initialLoad, setLatestResult],
+    () => ({ ...data, status, loadError, latestResultError, refresh, retryLoad: initialLoad, setLatestResult }),
+    [data, status, loadError, latestResultError, refresh, initialLoad, setLatestResult],
   );
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;

@@ -1,4 +1,4 @@
-import { LOCATION_TYPES, TRAVEL_MODES, MAP_SIZE, MAP_PADDING } from './constants';
+import { LOCATION_TYPES, TRAVEL_MODES, MAP_SIZE, MAP_PADDING } from './constants.js';
 
 // Each validator returns an object of { fieldName: 'message' }. Empty object = valid.
 // Form values arrive as strings straight from the inputs.
@@ -25,6 +25,20 @@ export function validateLocation(values, locations, editingId = null) {
   }
   if (!isNumber(values.y) || Number(values.y) < MAP_PADDING || Number(values.y) > maxY) {
     errors.y = `Y must be a number between ${MAP_PADDING} and ${maxY}.`;
+  }
+
+  const latitude = text(values.latitude);
+  const longitude = text(values.longitude);
+  if (Boolean(latitude) !== Boolean(longitude)) {
+    if (!latitude) errors.latitude = 'Enter both latitude and longitude, or leave both empty.';
+    if (!longitude) errors.longitude = 'Enter both latitude and longitude, or leave both empty.';
+  } else if (latitude && longitude) {
+    if (!isNumber(latitude) || Number(latitude) < -90 || Number(latitude) > 90) {
+      errors.latitude = 'Latitude must be between -90 and 90.';
+    }
+    if (!isNumber(longitude) || Number(longitude) < -180 || Number(longitude) > 180) {
+      errors.longitude = 'Longitude must be between -180 and 180.';
+    }
   }
   return errors;
 }
@@ -80,6 +94,7 @@ export function validateCollector(values, locationById) {
   const errors = {};
   if (!text(values.name)) errors.name = 'Collector name is required.';
   if (!isPositiveInt(values.capacity)) errors.capacity = 'Capacity must be a positive whole number.';
+  if (!['ACTIVE', 'INACTIVE'].includes(values.status)) errors.status = 'Choose ACTIVE or INACTIVE.';
   if (!values.start_location_id || !locationById.has(Number(values.start_location_id))) {
     errors.start_location_id = 'Choose a valid starting location.';
   }

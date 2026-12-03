@@ -3,13 +3,13 @@ import { useEffect, useState } from 'react';
 import Icon from '../common/Icon';
 import Logo from './Logo';
 import { useLanguage } from '../../context/LanguageContext';
-import { ABOUT_ITEM, HOME_ITEM, ORDER_ITEM, ORDER_MENU_ITEMS } from '../../utils/navigation';
+import { ABOUT_ITEM, HOME_ITEM, ORDER_ITEM, getRoleOrderMenuItems } from '../../utils/navigation';
 import { useAuth } from '../../context/AuthContext';
 
 export default function Sidebar({ open, onClose }) {
   const { t } = useLanguage();
   const { roles } = useAuth();
-  const menuItems = roles.includes('ADMIN') ? ORDER_MENU_ITEMS : [ORDER_ITEM];
+  const menuItems = getRoleOrderMenuItems(roles);
   const { pathname } = useLocation();
   const orderRouteActive = menuItems.some((item) => item.to === pathname);
   const [ordersOpen, setOrdersOpen] = useState(orderRouteActive);
@@ -25,7 +25,7 @@ export default function Sidebar({ open, onClose }) {
         <div className="sidebar__brand">
           <Logo />
           <div>
-            <strong>Dabbawala</strong>
+            <strong>स्नेहbhoj</strong>
             <span>{t('brand.tagline')}</span>
           </div>
         </div>

@@ -4,8 +4,9 @@ import { LOCATION_TYPES, TYPE_LABELS, MAP_SIZE, MAP_PADDING } from '../../utils/
 import FormField from '../common/FormField';
 import Button from '../common/Button';
 import Banner from '../common/Banner';
+import GoogleNetworkMap from '../map/GoogleNetworkMap';
 
-const EMPTY = { name: '', type: 'HOME', x: '', y: '' };
+const EMPTY = { name: '', type: 'HOME', x: '', y: '', address: '', latitude: '', longitude: '' };
 
 const typeOptions = LOCATION_TYPES.map((type) => ({ value: type, label: `${type} – ${TYPE_LABELS[type]}` }));
 
@@ -14,21 +15,46 @@ export default function LocationForm({ locations, initialValues, onSubmit, onCan
   const editingId = initialValues?.id ?? null;
   const form = useFormState({
     initialValues: initialValues
-      ? { name: initialValues.name, type: initialValues.type, x: String(initialValues.x), y: String(initialValues.y) }
+      ? {
+          name: initialValues.name,
+          type: initialValues.type,
+          x: String(initialValues.x),
+          y: String(initialValues.y),
+          address: initialValues.address ?? '',
+          latitude: initialValues.latitude == null ? '' : String(initialValues.latitude),
+          longitude: initialValues.longitude == null ? '' : String(initialValues.longitude),
+        }
       : EMPTY,
     validate: (values) => validateLocation(values, locations, editingId),
-    toPayload: (v) => ({ name: v.name.trim(), type: v.type, x: Number(v.x), y: Number(v.y) }),
+    toPayload: (v) => ({
+      name: v.name.trim(),
+      type: v.type,
+      x: Number(v.x),
+      y: Number(v.y),
+      address: v.address.trim() || null,
+      latitude: v.latitude === '' ? null : Number(v.latitude),
+      longitude: v.longitude === '' ? null : Number(v.longitude),
+    }),
     onSubmit,
     resetOnSuccess: !editingId,
   });
 
-  const { values, errors, handleChange } = form;
+  const { values, errors, handleChange, setFieldValue } = form;
+  const handleMapPick = ({ latitude, longitude, address }) => {
+    setFieldValue('latitude', String(latitude));
+    setFieldValue('longitude', String(longitude));
+    setFieldValue('address', address || values.address);
+    setFieldValue('x', String(Math.max(20, Math.min(880, Math.round(20 + (longitude - 72.6) * 1433.333)))));
+    setFieldValue('y', String(Math.max(20, Math.min(540, Math.round(20 + (19.35 - latitude) * 866.667)))));
+  };
 
   return (
     <form className="form" onSubmit={form.handleSubmit} noValidate>
       {form.submitError && <Banner tone="error">{form.submitError}</Banner>}
       <FormField label="Location name" name="name" value={values.name} onChange={handleChange} error={errors.name} placeholder="e.g. Andheri Home C" />
       <FormField label="Location type" name="type" as="select" options={typeOptions} value={values.type} onChange={handleChange} error={errors.type} />
+      <FormField label="Address" name="address" value={values.address} onChange={handleChange} placeholder="Street address or landmark" />
+      <GoogleNetworkMap locations={locations} onMapPick={handleMapPick} height={240} className="location-form__map" />
       <div className="form__row">
         <FormField
           label="X position"
@@ -48,6 +74,10 @@ export default function LocationForm({ locations, initialValues, onSubmit, onCan
           error={errors.y}
           hint={`${MAP_PADDING} – ${MAP_SIZE.height - MAP_PADDING}`}
         />
+      </div>
+      <div className="form__row">
+        <FormField label="Latitude" name="latitude" type="number" step="any" min="-90" max="90" value={values.latitude} onChange={handleChange} error={errors.latitude} hint="Optional geographic coordinate" />
+        <FormField label="Longitude" name="longitude" type="number" step="any" min="-180" max="180" value={values.longitude} onChange={handleChange} error={errors.longitude} hint="Optional geographic coordinate" />
       </div>
       <div className="form__actions">
         {onCancel && (

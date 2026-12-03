@@ -9,14 +9,20 @@ import Banner from '../components/common/Banner';
 import EmptyState from '../components/common/EmptyState';
 import LoadingState from '../components/common/LoadingState';
 import Avatar from '../components/common/Avatar';
+import StatusBadge from '../components/common/StatusBadge';
+import RouteMap from '../components/map/RouteMap';
 import { getRuns, getRunDetails } from '../services/historyService';
 import { formatDateTime, formatMinutes } from '../utils/format';
 import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
 
 export default function RunHistory() {
   const { language, t } = useLanguage();
+  const { roles } = useAuth();
+  const collectorOnly = roles.includes('COLLECTOR') && !roles.includes('ADMIN');
+  const isAdmin = roles.includes('ADMIN');
   const navigate = useNavigate();
-  const { setLatestResult } = useAppData();
+  const { setLatestResult, locations, edges } = useAppData();
   const { locationName } = useLocationLookup();
 
   const [runs, setRuns] = useState([]);
@@ -29,13 +35,13 @@ export default function RunHistory() {
     setLoading(true);
     setError('');
     try {
-      setRuns(await getRuns());
+      setRuns(await getRuns({ collectorOnly }));
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [collectorOnly]);
 
   useEffect(() => {
     loadRuns();
@@ -45,7 +51,7 @@ export default function RunHistory() {
     const requestId = ++detailRequestRef.current;
     setDetail({ loading: true });
     try {
-      const run = await getRunDetails(id);
+      const run = await getRunDetails(id, { collectorOnly });
       if (requestId === detailRequestRef.current) setDetail({ run });
     } catch (err) {
       if (requestId === detailRequestRef.current) setDetail({ error: err.message });
@@ -124,9 +130,7 @@ export default function RunHistory() {
                 <Button variant="secondary" onClick={closeDetails}>
                   Close
                 </Button>
-                <Button icon="route" onClick={openInResults}>
-                  Open in Route Results
-                </Button>
+                {isAdmin && <Button icon="route" onClick={openInResults}>Open in Route Results</Button>}
               </>
             ) : (
               <Button variant="secondary" onClick={closeDetails}>
@@ -151,32 +155,44 @@ export default function RunHistory() {
                 </div>
               </dl>
               {detail.run.routes.length > 0 ? (
-                <div className="table-wrap">
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>{t('Collector')}</th>
-                        <th>{t('Start')}</th>
-                        <th>{t('Tiffins')}</th>
-                        <th>{t('Route time')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {detail.run.routes.map((route) => (
-                        <tr key={route.collector_id}>
-                          <td>
-                            <span className="person">
-                              <Avatar id={route.collector_id} name={route.collector_name} size={28} />
-                              {route.collector_name}
-                            </span>
-                          </td>
-                          <td>{locationName(route.start_location_id)}</td>
-                          <td>{route.tiffin_count}</td>
-                          <td>{formatMinutes(route.total_time, language)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="stack">
+                  {detail.run.routes.map((route) => (
+                    <section className="card" key={route.collector_id}>
+                      <div className="card__header">
+                        <span className="person"><Avatar id={route.collector_id} name={route.collector_name} size={28} />{route.collector_name}</span>
+                        <span>{formatMinutes(route.total_time, language)}</span>
+                      </div>
+                      <RouteMap locations={locations} edges={edges} route={route} />
+                      <div className="table-wrap">
+                        <table className="table">
+                          <thead><tr><th>{t('Stop')}</th><th>{t('Location')}</th><th>{t('Action')}</th><th>{t('Arrival')}</th><th>{t('Tiffins')}</th></tr></thead>
+                          <tbody>
+                            {route.stops.map((stop) => (
+                              <tr key={`${route.collector_id}-${stop.stop_order}`}>
+                                <td>{stop.stop_order + 1}</td>
+                                <td>{locationName(stop.location_id)}</td>
+                                <td><StatusBadge status={stop.action} /></td>
+                                <td>{formatMinutes(stop.arrival_min, language)}</td>
+                                <td>{stop.tiffin_ids.map((id) => `T${id}`).join(', ') || '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  ))}
+                  {detail.run.warnings.length > 0 && (
+                    <section className="card card--warning">
+                      <h3>{t('Deadline warnings')}</h3>
+                      <ul>
+                        {detail.run.warnings.map((warning) => (
+                          <li key={`${warning.collector_id}-${warning.tiffin_id}`}>
+                            T{warning.tiffin_id}: {formatMinutes(warning.delay_min, language)} {t('late')}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
                 </div>
               ) : (
                 <Banner tone="info">Per-collector route detail is not stored for this run (summary figures only).</Banner>

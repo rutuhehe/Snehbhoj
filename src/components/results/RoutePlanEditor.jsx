@@ -22,7 +22,7 @@ export default function RoutePlanEditor({ collectors, tiffins, locations, plans,
       <div className="card__header"><h2>{t('Admin ordered route stops')}</h2></div>
       <p className="muted">{t('Assign orders on the Orders page. Add each pickup and delivery stop below and move stops into the exact sequence you want. Dijkstra connects consecutive stops; it does not choose the order.')}</p>
       <div className="stack">
-        {collectors.map((collector) => {
+        {collectors.filter((collector) => collector.status !== 'INACTIVE').map((collector) => {
           const candidates = tiffins.filter((order) => order.collector_id === collector.id && order.status === 'ASSIGNED');
           const stops = (plans[collector.id] ?? []).filter((stop) => candidates.some((order) => order.id === stop.orderId));
           const selectedStop = selected[collector.id] ?? { action: 'PICKUP', orderId: '' };

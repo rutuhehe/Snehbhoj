@@ -5,17 +5,31 @@ import Button from '../common/Button';
 import Banner from '../common/Banner';
 import { useLanguage } from '../../context/LanguageContext';
 
-const EMPTY = { name: '', capacity: '', start_location_id: '' };
+const EMPTY = { name: '', capacity: '', start_location_id: '', status: 'ACTIVE' };
+const STATUS_OPTIONS = [
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'INACTIVE', label: 'Inactive' },
+];
 
 export default function CollectorForm({ locations, locationById, initialValues, onSubmit, onCancel, submitLabel = 'Add collector' }) {
   const { t } = useLanguage();
   const editingId = initialValues?.id ?? null;
   const form = useFormState({
     initialValues: initialValues
-      ? { name: initialValues.name, capacity: String(initialValues.capacity), start_location_id: String(initialValues.start_location_id) }
+      ? {
+          name: initialValues.name,
+          capacity: String(initialValues.capacity),
+          start_location_id: String(initialValues.start_location_id),
+          status: initialValues.status ?? 'ACTIVE',
+        }
       : EMPTY,
     validate: (values) => validateCollector(values, locationById),
-    toPayload: (v) => ({ name: v.name.trim(), capacity: Number(v.capacity), start_location_id: Number(v.start_location_id) }),
+    toPayload: (v) => ({
+      name: v.name.trim(),
+      capacity: Number(v.capacity),
+      start_location_id: Number(v.start_location_id),
+      status: v.status,
+    }),
     onSubmit,
     resetOnSuccess: !editingId,
   });
@@ -40,6 +54,7 @@ export default function CollectorForm({ locations, locationById, initialValues, 
         error={errors.capacity}
         hint="Number of tiffins per trip"
       />
+      <FormField label="Account status" name="status" as="select" options={STATUS_OPTIONS} value={values.status} onChange={handleChange} error={errors.status} />
       <FormField label="Starting location" name="start_location_id" as="select" options={options} value={values.start_location_id} onChange={handleChange} error={errors.start_location_id} />
       <div className="form__actions">
         {onCancel && (

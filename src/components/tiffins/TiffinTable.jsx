@@ -4,7 +4,7 @@ import { tiffinLabel } from '../../utils/format';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatMinutes } from '../../utils/format';
 
-export default function TiffinTable({ tiffins, locationName, collectors = [], isAdmin = false, isCollector = false, onEdit, onDelete, onAssign, onDeliver }) {
+export default function TiffinTable({ tiffins, locationName, collectors = [], isAdmin = false, isCollector = false, onEdit, onDelete, onAssign, onProgress }) {
   const { language, t } = useLanguage();
 
   return (
@@ -38,11 +38,15 @@ export default function TiffinTable({ tiffins, locationName, collectors = [], is
                   <select
                     aria-label={t('Assign {id} to collector', { id: tiffinLabel(tiffin.id) })}
                     value={tiffin.collector_id ?? ''}
-                    disabled={tiffin.status === 'DELIVERED'}
+                    disabled={['PICKED_UP', 'IN_TRANSIT', 'DELIVERED'].includes(tiffin.status)}
                     onChange={(event) => onAssign(tiffin, event.target.value)}
                   >
                     <option value="">{tiffin.status === 'ASSIGNED' ? t('Unassign') : t('Unassigned')}</option>
-                    {collectors.map((collector) => <option key={collector.id} value={collector.id}>{collector.name}</option>)}
+                    {collectors.map((collector) => (
+                      <option key={collector.id} value={collector.id} disabled={collector.status === 'INACTIVE'}>
+                        {collector.name}{collector.status === 'INACTIVE' ? ` (${t('Inactive')})` : ''}
+                      </option>
+                    ))}
                   </select>
                 </td>
               )}
@@ -51,7 +55,15 @@ export default function TiffinTable({ tiffins, locationName, collectors = [], is
                   <Button size="sm" variant="ghost" icon="edit" onClick={() => onEdit(tiffin)} aria-label={t('Edit {id}', { id: tiffinLabel(tiffin.id) })}>Edit</Button>
                   <Button size="sm" variant="ghost" icon="trash" className="btn--text-danger" onClick={() => onDelete(tiffin)} aria-label={t('Delete {id}', { id: tiffinLabel(tiffin.id) })}>Delete</Button>
                 </>}
-                {isCollector && tiffin.status === 'ASSIGNED' && <Button size="sm" variant="secondary" icon="check" onClick={() => onDeliver(tiffin)}>{t('Mark delivered')}</Button>}
+                {isCollector && ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT'].includes(tiffin.status) && (
+                  <Button size="sm" variant="secondary" icon="check" onClick={() => onProgress(tiffin)}>
+                    {t({
+                      ASSIGNED: 'Mark picked up',
+                      PICKED_UP: 'Mark in transit',
+                      IN_TRANSIT: 'Mark delivered',
+                    }[tiffin.status])}
+                  </Button>
+                )}
               </td>
             </tr>
           ))}

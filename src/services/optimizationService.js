@@ -35,9 +35,9 @@ export async function optimizeRoutes(assignments) {
   return normalizeResult(raw);
 }
 
-export async function getLatestResult() {
+export async function getLatestResult({ collectorOnly = false } = {}) {
   if (USE_MOCK) return normalizeResult(await mockDb.runs.latest());
-  const runs = await getRuns();
+  const runs = await getRuns({ collectorOnly });
   if (!runs.length) return null;
-  return normalizeResult(await getRunDetails(runs[0].id));
+  return normalizeResult(await getRunDetails(runs[0].id, { collectorOnly }));
 }

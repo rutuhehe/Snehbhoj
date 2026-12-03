@@ -5,10 +5,14 @@ const BADGES = {
   // tiffin status
   PENDING: { label: 'Pending', tone: 'orange' },
   ASSIGNED: { label: 'Assigned', tone: 'navy' },
+  PICKED_UP: { label: 'Picked up', tone: 'teal' },
+  IN_TRANSIT: { label: 'In transit', tone: 'navy' },
   DELIVERED: { label: 'Delivered', tone: 'teal' },
   // collector availability
   AVAILABLE: { label: 'Available', tone: 'teal' },
   ON_ROUTE: { label: 'On route', tone: 'navy' },
+  ACTIVE: { label: 'Active', tone: 'teal' },
+  INACTIVE: { label: 'Inactive', tone: 'grey' },
   // deadlines
   ON_TIME: { label: 'On time', tone: 'teal' },
   LATE: { label: 'Late', tone: 'red' },

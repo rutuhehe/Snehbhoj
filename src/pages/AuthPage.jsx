@@ -116,8 +116,8 @@ export default function AuthPage({ mode = 'login' }) {
         <div className="auth-story__image" />
         <div className="auth-story__shade" />
         <div className="auth-story__content">
-          <Link className="auth-brand" to="/" aria-label="Dabbawala home">
-            <Logo /><span>Dabbawala</span>
+          <Link className="auth-brand" to="/" aria-label="स्नेहbhoj home">
+            <Logo /><span>स्नेहbhoj</span>
           </Link>
           <div className="auth-story__copy">
             <span className="auth-story__eyebrow">MUMBAI · SINCE 1890</span>
@@ -143,7 +143,7 @@ export default function AuthPage({ mode = 'login' }) {
 
         <div className="auth-card-wrap">
           <div className="auth-card">
-            <div className="auth-card__mobile-brand"><Logo /><strong>Dabbawala</strong></div>
+            <div className="auth-card__mobile-brand"><Logo /><strong>स्नेहbhoj</strong></div>
             <span className="auth-card__kicker">{t('auth.brand_line')}</span>
             <h2>{t(titleKey)}</h2>
             <p className="auth-card__subtitle">{t(subtitleKey)}</p>

@@ -35,7 +35,7 @@ export default function Footer() {
         <div className="site-footer__identity">
           <div className="site-footer__brand">
             <Logo />
-            <strong>Dabbawala</strong>
+            <strong>स्नेहbhoj</strong>
           </div>
           <p className="site-footer__tagline" lang={language}>{t('footer.tagline')}</p>
           <p>{t('footer.description')}</p>
@@ -52,7 +52,7 @@ export default function Footer() {
         </nav>
       </div>
       <div className="site-footer__bottom">
-        <span>© {new Date().getFullYear()} Dabbawala. {t('footer.rights')}</span>
+        <span>© {new Date().getFullYear()} स्नेहbhoj. {t('footer.rights')}</span>
         <span>{t('footer.origin')}</span>
       </div>
     </footer>

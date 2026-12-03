@@ -15,6 +15,7 @@ export default function CollectorTable({ collectors, locationName, assignedCount
           <tr>
             <th>{t('Collector')}</th>
             <th>{t('Capacity')}</th>
+            <th>{t('Account status')}</th>
             <th>{t('Starting location')}</th>
             <th>{t('Assigned tiffins')}</th>
             <th>{t('Availability')}</th>
@@ -36,10 +37,11 @@ export default function CollectorTable({ collectors, locationName, assignedCount
                   </span>
                 </td>
                 <td>{collector.capacity} {t('tiffins')}</td>
+                <td><StatusBadge status={collector.status ?? 'ACTIVE'} /></td>
                 <td>{locationName(collector.start_location_id)}</td>
                 <td>{assigned !== undefined ? `${assigned} of ${collector.capacity}` : '—'}</td>
                 <td>
-                  <StatusBadge status={assigned !== undefined ? 'ON_ROUTE' : 'AVAILABLE'} />
+                  <StatusBadge status={collector.status === 'INACTIVE' ? 'INACTIVE' : assigned !== undefined ? 'ON_ROUTE' : 'AVAILABLE'} />
                 </td>
                 <td className="table__actions">
                   <Button size="sm" variant="ghost" icon="edit" onClick={() => onEdit(collector)} aria-label={t('Edit {collector}', { collector: collector.name })} title="Edit" />

@@ -4,12 +4,12 @@ import Icon from '../components/common/Icon';
 import PageLayout from '../components/layout/PageLayout';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { useAppData } from '../context/AppDataContext';
 import useTheme from '../hooks/useTheme';
+import NetworkSubmissions from '../components/map/NetworkSubmissions';
+import { GOOGLE_MAPS_API_KEY as API_KEY, GOOGLE_MAPS_MAP_ID as MAP_ID, loadMapsApi } from '../utils/googleMaps';
 
-const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY?.trim() || '';
-const MAP_ID = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID?.trim() || 'DEMO_MAP_ID';
 const MUMBAI = { lat: 19.076, lng: 72.8777 };
-const MAP_SCRIPT_ID = 'google-maps-javascript-api';
 
 const SAMPLE_LOCATIONS = [
   {
@@ -69,45 +69,6 @@ const SAMPLE_ROUTES = [
   },
 ];
 
-let mapsApiPromise;
-
-function loadMapsApi(language) {
-  if (window.google?.maps?.importLibrary) return Promise.resolve();
-  if (mapsApiPromise) return mapsApiPromise;
-
-  const pending = new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.id = MAP_SCRIPT_ID;
-    const mapLanguage = language === 'hi' ? 'hi' : 'en';
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(API_KEY)}&v=weekly&language=${mapLanguage}&region=IN&libraries=marker,places,routes`;
-    script.async = true;
-    script.defer = true;
-    script.addEventListener(
-      'load',
-      () => {
-        if (window.google?.maps?.importLibrary) resolve();
-        else reject(new Error('Google Maps loaded without its importLibrary API.'));
-      },
-      { once: true },
-    );
-    script.addEventListener(
-      'error',
-      () => {
-        script.remove();
-        reject(new Error('The Google Maps JavaScript API could not be loaded.'));
-      },
-      { once: true },
-    );
-    document.head.appendChild(script);
-  });
-
-  mapsApiPromise = pending.catch((error) => {
-    mapsApiPromise = undefined;
-    throw error;
-  });
-  return mapsApiPromise;
-}
-
 function makeMarkerContent(type) {
   const marker = document.createElement('span');
   marker.className = `maps-marker maps-marker--${type}`;
@@ -120,6 +81,7 @@ function makeMarkerContent(type) {
 export default function Maps() {
   const { t, language } = useLanguage();
   const { roles } = useAuth();
+  const { locations: savedLocations, edges: savedEdges } = useAppData();
   const isAdmin = roles.includes('ADMIN');
   const { theme } = useTheme();
   const mapHostRef = useRef(null);
@@ -151,6 +113,25 @@ export default function Maps() {
   const [routeStatus, setRouteStatus] = useState('idle');
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  const networkLocations = useMemo(() => savedLocations
+    .filter((location) => Number.isFinite(Number(location.latitude)) && Number.isFinite(Number(location.longitude))
+      && location.latitude != null && location.longitude != null)
+    .map((location) => ({
+      id: location.id,
+      sourceId: location.id,
+      name: location.name,
+      address: '',
+      type: location.type === 'HOME' ? 'pickup' : location.type === 'OFFICE' ? 'delivery' : 'sorting',
+      position: { lat: Number(location.latitude), lng: Number(location.longitude) },
+    })), [savedLocations]);
+  const isNetworkMode = networkLocations.length > 0;
+  const mapLocations = isNetworkMode ? networkLocations : SAMPLE_LOCATIONS;
+  const networkEdges = useMemo(() => {
+    const locationIds = new Set(networkLocations.map((location) => location.sourceId));
+    return savedEdges.filter((edge) => locationIds.has(Number(edge.from_id)) && locationIds.has(Number(edge.to_id)));
+  }, [networkLocations, savedEdges]);
+  const missingCoordinates = Math.max(0, savedLocations.length - networkLocations.length);
+
   const allVisible = visibleTypes.length === 3;
   const selectedRoute = useMemo(
     () => SAMPLE_ROUTES.find((route) => route.id === selectedRouteId) ?? SAMPLE_ROUTES[0],
@@ -162,11 +143,11 @@ export default function Maps() {
   );
   const counts = useMemo(
     () => ({
-      pickup: SAMPLE_LOCATIONS.filter((location) => location.type === 'pickup').length,
-      delivery: SAMPLE_LOCATIONS.filter((location) => location.type === 'delivery').length,
-      sorting: SAMPLE_LOCATIONS.filter((location) => location.type === 'sorting').length,
+      pickup: mapLocations.filter((location) => location.type === 'pickup').length,
+      delivery: mapLocations.filter((location) => location.type === 'delivery').length,
+      sorting: mapLocations.filter((location) => location.type === 'sorting').length,
     }),
-    [],
+    [mapLocations],
   );
 
   useEffect(() => {
@@ -247,19 +228,19 @@ export default function Maps() {
   useEffect(() => {
     if (mapStatus !== 'ready' || !mapRef.current || !markerLibraryRef.current) return undefined;
 
-    const markers = SAMPLE_LOCATIONS.filter((location) => visibleTypes.includes(location.type)).map((location) => {
+    const markers = mapLocations.filter((location) => visibleTypes.includes(location.type)).map((location) => {
       const marker = new markerLibraryRef.current.AdvancedMarkerElement({
         map: mapRef.current,
         position: location.position,
-        title: t(location.nameKey),
+        title: location.nameKey ? t(location.nameKey) : location.name,
         gmpClickable: true,
         content: makeMarkerContent(location.type),
       });
       marker.addEventListener('gmp-click', () => {
         setSelectedLocation({
           ...location,
-          name: t(location.nameKey),
-          address: t(location.addressKey),
+          name: location.nameKey ? t(location.nameKey) : location.name,
+          address: location.addressKey ? t(location.addressKey) : location.address || t('maps.location.no_address'),
         });
       });
       return marker;
@@ -268,7 +249,31 @@ export default function Maps() {
     return () => markers.forEach((marker) => {
       marker.map = null;
     });
-  }, [mapInstanceKey, mapStatus, visibleTypes, language, t]);
+  }, [mapInstanceKey, mapStatus, visibleTypes, language, mapLocations, t]);
+
+  useEffect(() => {
+    if (mapStatus !== 'ready' || !mapRef.current || !mapsLibraryRef.current || !isNetworkMode) return undefined;
+    const positions = new Map(networkLocations.map((location) => [location.sourceId, location.position]));
+    const lines = networkEdges.map((edge) => {
+      const path = [positions.get(Number(edge.from_id)), positions.get(Number(edge.to_id))];
+      return new mapsLibraryRef.current.Polyline({
+        map: mapRef.current,
+        path,
+        geodesic: true,
+        strokeColor: edge.blocked ? '#B42318' : (theme === 'dark' ? '#D99595' : '#234e50'),
+        strokeOpacity: edge.blocked ? 0.6 : 0.8,
+        strokeWeight: edge.blocked ? 2 : 3,
+      });
+    });
+    return () => lines.forEach((line) => line.setMap(null));
+  }, [mapInstanceKey, mapStatus, isNetworkMode, networkLocations, networkEdges, theme]);
+
+  useEffect(() => {
+    if (mapStatus !== 'ready' || !mapRef.current || !mapsLibraryRef.current || !mapLocations.length) return;
+    const bounds = new mapsLibraryRef.current.LatLngBounds();
+    mapLocations.forEach((location) => bounds.extend(location.position));
+    mapRef.current.fitBounds(bounds, 48);
+  }, [mapInstanceKey, mapStatus, mapLocations]);
 
   useEffect(() => {
     if (mapStatus !== 'ready' || !mapRef.current || !markerLibraryRef.current || !searchedPlaceRef.current) return;
@@ -284,7 +289,11 @@ export default function Maps() {
   }, [mapInstanceKey, mapStatus]);
 
   useEffect(() => {
-    if (mapStatus !== 'ready' || !mapRef.current || !mapsLibraryRef.current) return undefined;
+    if (mapStatus !== 'ready' || !mapRef.current || !mapsLibraryRef.current || isNetworkMode) {
+      setRouteMetrics(null);
+      setRouteStatus('idle');
+      return undefined;
+    }
 
     let active = true;
     const mapsLibrary = mapsLibraryRef.current;
@@ -344,7 +353,7 @@ export default function Maps() {
       polyline.setMap(null);
       if (routePolylineRef.current === polyline) routePolylineRef.current = null;
     };
-  }, [mapInstanceKey, mapStatus, selectedRouteId, theme]);
+  }, [mapInstanceKey, mapStatus, selectedRouteId, theme, isNetworkMode]);
 
   useEffect(() => {
     if (mapStatus !== 'ready' || !placesLibraryRef.current || searchText.trim().length < 3 || hasSelectedPlace) {
@@ -407,8 +416,8 @@ export default function Maps() {
   const selectLocation = (location) => {
     setSelectedLocation({
       ...location,
-      name: t(location.nameKey),
-      address: t(location.addressKey),
+      name: location.nameKey ? t(location.nameKey) : location.name,
+      address: location.addressKey ? t(location.addressKey) : location.address || t('maps.location.no_address'),
     });
   };
 
@@ -423,7 +432,7 @@ export default function Maps() {
     setSelectedLocation(null);
     if (mapRef.current && mapsLibraryRef.current) {
       const bounds = new mapsLibraryRef.current.LatLngBounds();
-      SAMPLE_LOCATIONS.forEach((location) => bounds.extend(location.position));
+      mapLocations.forEach((location) => bounds.extend(location.position));
       mapRef.current.fitBounds(bounds, 48);
     }
   };
@@ -526,7 +535,13 @@ export default function Maps() {
       <div className="maps-page">
         <div className="maps-notice" role="note">
           <Icon name="info" size={18} />
-          <p>{t('maps.demo_notice')}</p>
+          <p>
+            {isNetworkMode
+              ? `${t('maps.network_notice')}${missingCoordinates ? ` ${t('maps.network_missing_coordinates', { count: missingCoordinates })}` : ''}`
+              : savedLocations.length
+                ? t('maps.network_no_coordinates')
+                : t('maps.demo_notice')}
+          </p>
         </div>
 
         <div className="maps-toolbar">
@@ -606,7 +621,7 @@ export default function Maps() {
             <div className="maps-map__header">
               <div>
                 <h2>{t('maps.map.title')}</h2>
-                <p>{t('maps.map.subtitle')}</p>
+                <p>{isNetworkMode ? t('maps.network_notice') : t('maps.map.subtitle')}</p>
               </div>
               <span className="maps-map__live-label">
                 <span aria-hidden="true" />
@@ -648,7 +663,7 @@ export default function Maps() {
               <span className="maps-map__legend"><i className="maps-filter__dot maps-filter__dot--pickup" />{t('maps.type.pickup')}</span>
               <span className="maps-map__legend"><i className="maps-filter__dot maps-filter__dot--delivery" />{t('maps.type.delivery')}</span>
               <span className="maps-map__legend"><i className="maps-filter__dot maps-filter__dot--sorting" />{t('maps.type.sorting')}</span>
-              <span className="maps-map__legend maps-map__legend--route"><i />{t('maps.route.selected')}</span>
+              <span className="maps-map__legend maps-map__legend--route"><i />{t(isNetworkMode ? 'maps.network_connections' : 'maps.route.selected', { count: networkEdges.length })}</span>
             </div>
           </section>
 
@@ -670,7 +685,7 @@ export default function Maps() {
               {selectedLocation ? (
                 <dl className="maps-location-details">
                   <div><dt>{t('maps.location.name')}</dt><dd>{selectedLocation.nameKey ? t(selectedLocation.nameKey) : selectedLocation.name}</dd></div>
-                  <div><dt>{t('maps.location.address')}</dt><dd>{selectedLocation.addressKey ? t(selectedLocation.addressKey) : selectedLocation.address}</dd></div>
+                  <div><dt>{t('maps.location.address')}</dt><dd>{selectedLocation.addressKey ? t(selectedLocation.addressKey) : selectedLocation.address || t('maps.location.no_address')}</dd></div>
                   <div><dt>{t('maps.location.type_label')}</dt><dd>{t(`maps.type.${selectedLocation.type}`)}</dd></div>
                   <div><dt>{t('maps.location.order')}</dt><dd>{t('maps.location.no_order')}</dd></div>
                 </dl>
@@ -684,34 +699,40 @@ export default function Maps() {
                 <span className="maps-panel__icon maps-panel__icon--route"><Icon name="route" size={18} /></span>
                 <h2>{t('maps.route.details')}</h2>
               </div>
-              <label className="maps-route-panel__label" htmlFor="maps-route-select">{t('maps.route.choose')}</label>
-              <select id="maps-route-select" value={selectedRouteId} onChange={(event) => setSelectedRouteId(event.target.value)}>
-                {SAMPLE_ROUTES.map((route) => <option key={route.id} value={route.id}>{t(route.nameKey)}</option>)}
-              </select>
-              <ol className="maps-route-stops">
-                {routeLocations.map((location, index) => (
-                  <li key={location.id}>
-                    <span className={`maps-route-stops__dot maps-route-stops__dot--${location.type}`}>{index + 1}</span>
-                    <span>
-                      <small>{t(`maps.route.stops.${index === 0 ? 'start' : index === routeLocations.length - 1 ? 'end' : 'middle'}`)}</small>
-                      {t(location.nameKey)}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              <div className="maps-route-metrics">
-                <div>
-                  <span>{t('maps.route.distance')}</span>
-                  <strong>{routeStatus === 'loading' ? t('maps.route.loading') : routeMetrics?.distanceKm != null ? `${routeMetrics.distanceKm.toFixed(1)} ${t('maps.route.km')}` : t('maps.route.unavailable')}</strong>
-                </div>
-                <div>
-                  <span>{t('maps.route.estimated_time')}</span>
-                  <strong>{routeStatus === 'loading' ? t('maps.route.loading') : routeMetrics?.durationMinutes != null ? `${routeMetrics.durationMinutes} ${t('maps.route.minutes')}` : t('maps.route.unavailable')}</strong>
-                </div>
-              </div>
-              <p className="maps-route-panel__note">
-                {t(routeStatus === 'ready' ? 'maps.route.sample_note' : routeStatus === 'unavailable' ? 'maps.route.directions_unavailable' : 'maps.route.directions_pending')}
-              </p>
+              {isNetworkMode ? (
+                <p className="maps-route-panel__note">{t('maps.network_connections', { count: networkEdges.length })}</p>
+              ) : (
+                <>
+                  <label className="maps-route-panel__label" htmlFor="maps-route-select">{t('maps.route.choose')}</label>
+                  <select id="maps-route-select" value={selectedRouteId} onChange={(event) => setSelectedRouteId(event.target.value)}>
+                    {SAMPLE_ROUTES.map((route) => <option key={route.id} value={route.id}>{t(route.nameKey)}</option>)}
+                  </select>
+                  <ol className="maps-route-stops">
+                    {routeLocations.map((location, index) => (
+                      <li key={location.id}>
+                        <span className={`maps-route-stops__dot maps-route-stops__dot--${location.type}`}>{index + 1}</span>
+                        <span>
+                          <small>{t(`maps.route.stops.${index === 0 ? 'start' : index === routeLocations.length - 1 ? 'end' : 'middle'}`)}</small>
+                          {t(location.nameKey)}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="maps-route-metrics">
+                    <div>
+                      <span>{t('maps.route.distance')}</span>
+                      <strong>{routeStatus === 'loading' ? t('maps.route.loading') : routeMetrics?.distanceKm != null ? `${routeMetrics.distanceKm.toFixed(1)} ${t('maps.route.km')}` : t('maps.route.unavailable')}</strong>
+                    </div>
+                    <div>
+                      <span>{t('maps.route.estimated_time')}</span>
+                      <strong>{routeStatus === 'loading' ? t('maps.route.loading') : routeMetrics?.durationMinutes != null ? `${routeMetrics.durationMinutes} ${t('maps.route.minutes')}` : t('maps.route.unavailable')}</strong>
+                    </div>
+                  </div>
+                  <p className="maps-route-panel__note">
+                    {t(routeStatus === 'ready' ? 'maps.route.sample_note' : routeStatus === 'unavailable' ? 'maps.route.directions_unavailable' : 'maps.route.directions_pending')}
+                  </p>
+                </>
+              )}
               {isAdmin && (
                 <Link className="maps-route-panel__link" to="/route-results">
                   {t('maps.view_routes')} <Icon name="arrow" size={15} />
@@ -729,6 +750,7 @@ export default function Maps() {
             </div>
           </aside>
         </div>
+        {!isAdmin && <NetworkSubmissions />}
       </div>
     </PageLayout>
   );
