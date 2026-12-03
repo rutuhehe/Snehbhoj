@@ -13,6 +13,7 @@ import { addCollector, updateCollector, deleteCollector, getLinkableCollectorPro
 import { getCollectorApplications, reviewCollectorApplication } from '../services/collectorApplicationService';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { isGreaterMumbaiLocation } from '../../shared/greaterMumbaiServiceArea.js';
 
 export default function Collectors() {
   const { t } = useLanguage();
@@ -57,15 +58,24 @@ export default function Collectors() {
     }
   };
 
+  const eligibleStartLocations = locations.filter(isGreaterMumbaiLocation);
+
   const reviewApplication = async (application, decision) => {
+    const values = approval[application.id] ?? {};
+    const startLocationId = Number(values.startLocationId || eligibleStartLocations[0]?.id);
+    if (decision === 'APPROVED'
+      && !eligibleStartLocations.some((location) => Number(location.id) === startLocationId)) {
+      showToast(t('Choose a valid Greater Mumbai starting location before approving.'), 'error');
+      return;
+    }
+
     setReviewingId(application.id);
     try {
-      const values = approval[application.id] ?? {};
       await reviewCollectorApplication({
         applicationId: application.id,
         decision,
         capacity: decision === 'APPROVED' ? Number(values.capacity || 20) : null,
-        startLocationId: decision === 'APPROVED' ? Number(values.startLocationId || locations[0]?.id) : null,
+        startLocationId: decision === 'APPROVED' ? startLocationId : null,
       });
       await Promise.all([loadApplications(), refresh('collectors')]);
       showToast(decision === 'APPROVED' ? t('Collector application approved.') : t('Collector application rejected.'));
@@ -162,7 +172,7 @@ export default function Collectors() {
         {!applicationError && applications.filter((item) => item.status === 'PENDING').length === 0 && <p className="muted">{t('No pending applications.')}</p>}
         <div className="stack">
           {applications.filter((item) => item.status === 'PENDING').map((application) => {
-            const values = approval[application.id] ?? { capacity: '20', startLocationId: locations[0]?.id ?? '' };
+            const values = approval[application.id] ?? { capacity: '20', startLocationId: eligibleStartLocations[0]?.id ?? '' };
             return <article className="card" key={application.id}>
               <div className="card__header">
                 <div><strong>{application.applicant?.full_name ?? application.user_id}</strong><div className="muted">{application.applicant?.phone || t('No phone provided')}</div></div>
@@ -174,13 +184,14 @@ export default function Collectors() {
                 </label>
                 <label className="field">{t('Starting location')}
                   <select value={values.startLocationId} onChange={(event) => setApproval((current) => ({ ...current, [application.id]: { ...values, startLocationId: event.target.value } }))}>
-                    {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+                    {!eligibleStartLocations.length && <option value="">{t('No valid Greater Mumbai locations available')}</option>}
+                    {eligibleStartLocations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
                   </select>
                 </label>
               </div>
               <div className="form__actions">
                 <Button disabled={reviewingId === application.id} variant="secondary" onClick={() => reviewApplication(application, 'REJECTED')}>{t('Reject')}</Button>
-                <Button disabled={reviewingId === application.id || !locations.length || Number(values.capacity) < 1} onClick={() => reviewApplication(application, 'APPROVED')}>{reviewingId === application.id ? t('Please wait…') : t('Approve')}</Button>
+                <Button disabled={reviewingId === application.id || !eligibleStartLocations.length || Number(values.capacity) < 1} onClick={() => reviewApplication(application, 'APPROVED')}>{reviewingId === application.id ? t('Please wait…') : t('Approve')}</Button>
               </div>
             </article>;
           })}
