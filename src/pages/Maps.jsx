@@ -68,7 +68,16 @@ export default function Maps() {
         signal: controller.signal,
       });
       if (!controller.signal.aborted) {
-        setRouteRequest({ status: 'ready', error: '', result: { ...optimized, roadGeometry } });
+        setRouteRequest({
+          status: 'ready',
+          error: '',
+          result: {
+            ...optimized,
+            distanceMeters: roadGeometry.distanceMeters,
+            durationSeconds: roadGeometry.durationSeconds,
+            roadGeometry,
+          },
+        });
       }
     } catch (error) {
       if (!controller.signal.aborted) {
