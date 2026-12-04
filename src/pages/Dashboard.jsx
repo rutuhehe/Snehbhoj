@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import Icon from '../components/common/Icon';
 import LeafletMap from '../components/map/LeafletMapLoader';
 import ImageTrail from '../components/dashboard/ImageTrail';
-import waterfrontBanner from '../../images/Mumbai Dabbawala Waterfront Journey.png';
 import { useAppData } from '../context/AppDataContext';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -41,7 +40,7 @@ function SectionHeading({ id, eyebrow, title, description, centered = false }) {
 }
 
 export default function Dashboard() {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const { locations, edges, collectors, status, loadError } = useAppData();
   const hasNetwork = status === 'ready' && locations.length > 0;
 
@@ -50,7 +49,7 @@ export default function Dashboard() {
       <section className="home-hero home-reveal" aria-labelledby="home-hero-title">
         <div className="home-hero__copy">
           <p className="campaign-eyebrow">{t('home.hero.eyebrow')}</p>
-          <h1 id="home-hero-title" lang="hi">आपका भरोसा, हमारी सेवा</h1>
+          <h1 id="home-hero-title" lang={language}>{t('home.hero.tagline')}</h1>
           <p className="home-hero__subtitle">{t('home.hero.subtitle')}</p>
           <div className="home-hero__actions">
             <Link className="home-button home-button--primary" to="/tiffin-orders">
@@ -68,8 +67,8 @@ export default function Dashboard() {
         </div>
         <figure className="home-hero__image">
           <img
-            src={waterfrontBanner}
-            alt="A Mumbai Dabbawala cycling with tiffins along the waterfront"
+            src="/images/hero-mumbai-sketch.jpeg"
+            alt="Sketch illustration of a Mumbai tiffin delivery rider on a bicycle"
             fetchPriority="high"
           />
         </figure>
