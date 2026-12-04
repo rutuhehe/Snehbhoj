@@ -3,12 +3,13 @@ import { isGreaterMumbaiLocation, pathStaysWithinGreaterMumbai } from '../../sha
 const ORS_ROUTE_URL = 'https://api.openrouteservice.org/v2/directions/driving-car/geojson';
 const ORS_OPTIMIZATION_URL = 'https://api.openrouteservice.org/optimization';
 const DEFAULT_TIMEOUT_MS = 12000;
+const CONFIGURED_ORS_API_KEY = import.meta.env?.VITE_ORS_API_KEY?.trim();
 
 async function postOrs(url, body, {
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   signal,
-  apiKey = import.meta.env?.VITE_ORS_API_KEY,
+  apiKey = CONFIGURED_ORS_API_KEY,
   accept = 'application/json',
 } = {}) {
   if (!apiKey?.trim()) {
