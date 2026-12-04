@@ -26,6 +26,10 @@
   opacity: 0.82;
 }
 
+.auth-story--register .auth-story__image {
+  background-image: url('../../images/register-page.jpeg');
+}
+
 .auth-story__shade {
   background: linear-gradient(180deg, rgba(23, 40, 39, 0.37), rgba(23, 40, 39, 0.2) 35%, rgba(23, 40, 39, 0.88));
 }

@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import trailOne from '../../../images/trail1.png';
-import trailTwo from '../../../images/trail2.png';
-import trailThree from '../../../images/trail3.png';
 import trailEnglishOne from '../../../images/trail-english (1).jpeg';
 import trailEnglishTwo from '../../../images/trail-english (2).jpeg';
 import trailEnglishThree from '../../../images/trail-english (3).jpeg';
+import trailEnglishSix from '../../../images/trail-english (6).jpeg';
+import trailEnglishSeven from '../../../images/trail-english (7).jpeg';
+import trailEnglishEight from '../../../images/trail-english (8).jpeg';
 
 const TRAIL_IMAGES = {
   hi: [
-    { image: trailOne, description: 'trail.one.description', palette: 'peach' },
-    { image: trailTwo, description: 'trail.two.description', palette: 'rose' },
-    { image: trailThree, description: 'trail.three.description', palette: 'sage' },
+    { image: trailEnglishSix, description: 'trail.one.description', palette: 'peach' },
+    { image: trailEnglishSeven, description: 'trail.two.description', palette: 'rose' },
+    { image: trailEnglishEight, description: 'trail.three.description', palette: 'sage' },
   ],
   en: [
     { image: trailEnglishOne, description: 'trail.one.description', palette: 'peach' },

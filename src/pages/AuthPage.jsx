@@ -112,7 +112,7 @@ export default function AuthPage({ mode = 'login' }) {
 
   return (
     <main className="auth-page">
-      <section className="auth-story" aria-label={t('auth.brand_line')}>
+      <section className={`auth-story${isRegister ? ' auth-story--register' : ''}`} aria-label={t('auth.brand_line')}>
         <div className="auth-story__image" />
         <div className="auth-story__shade" />
         <div className="auth-story__content">
