@@ -153,9 +153,21 @@ export default function NetworkSubmissions() {
     setError('');
     try {
       await submitNetworkSubmission(payload);
+      const submittedAddress = values.submission_type === 'ADDRESS';
       setValues(isCollector ? { ...EMPTY_FORM, submission_type: 'MISSING_LOCATION' } : EMPTY_FORM);
-      await loadSubmissions();
-      showToast(t('Your report was sent for administrator review.'));
+      if (submittedAddress) {
+        try {
+          await refresh('locations');
+        } catch (refreshError) {
+          setError(t('Address saved, but the delivery network could not be refreshed: {error}', {
+            error: refreshError.message || String(refreshError),
+          }));
+          return;
+        }
+      } else {
+        await loadSubmissions();
+      }
+      showToast(t(submittedAddress ? 'Delivery address added to the network.' : 'Your report was sent for administrator review.'));
     } catch (submitError) {
       setError(submitError.message || t('Could not submit this report.'));
     } finally {
@@ -247,7 +259,7 @@ export default function NetworkSubmissions() {
               );
             })}
           </div>
-        ) : <EmptyState icon="check" title={t('No pending reports')} message={t('New customer addresses and collector reports will appear here.')} />}
+        ) : <EmptyState icon="check" title={t('No pending reports')} message={t('New collector network reports will appear here.')} />}
       </section>
     );
   }
@@ -260,7 +272,9 @@ export default function NetworkSubmissions() {
       <div className="card__header">
         <div>
           <h2>{t(isCollector ? 'Report a network issue' : 'Submit a delivery address')}</h2>
-          <p className="muted">{t('An administrator must verify submissions before they change the delivery network.')}</p>
+          <p className="muted">{t(isCollector
+            ? 'An administrator must verify submissions before they change the delivery network.'
+            : 'New delivery addresses are added to the network immediately.')}</p>
         </div>
       </div>
       <form className="form" onSubmit={handleSubmit}>
@@ -334,7 +348,7 @@ export default function NetworkSubmissions() {
           <label>{t('Details')}<textarea rows="3" value={values.details} onChange={(event) => setField('details', event.target.value)} /></label>
         )}
         {fieldError && <p className="text-danger" role="alert">{fieldError}</p>}
-        <Button type="submit" icon="plus" loading={saving}>{t('Send for review')}</Button>
+        <Button type="submit" icon="plus" loading={saving}>{t(isCollector ? 'Send for review' : 'Add address')}</Button>
       </form>
 
       <div className="network-submissions__history">

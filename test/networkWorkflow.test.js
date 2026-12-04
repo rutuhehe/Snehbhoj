@@ -15,7 +15,7 @@ async function createLocation(name, type) {
   });
 }
 
-test('network address submissions are pending until an administrator approves them', async () => {
+test('customer addresses are added to the active location list immediately while collector reports remain reviewable', async () => {
   const home = await createLocation('Workflow home', 'HOME');
   const submissionPayload = {
     submitted_by: `customer-${suffix}`,
@@ -27,20 +27,16 @@ test('network address submissions are pending until an administrator approves th
     longitude: 72.86,
   };
   await assert.rejects(
-    mockDb.submissions.create({ ...submissionPayload, latitude: '', longitude: '' }),
-    /map location/i,
+    mockDb.locations.createCustomerAddress({ ...submissionPayload, latitude: '', longitude: '' }),
+    /Greater Mumbai/i,
   );
-  const submission = await mockDb.submissions.create(submissionPayload);
-  assert.equal(submission.status, 'PENDING');
-  assert.equal((await mockDb.locations.list()).some((location) => location.name === submissionPayload.name), false);
-
-  const approvedLocationId = await mockDb.submissions.review(submission.id, 'APPROVED', {
-    reviewerId: `admin-${suffix}`,
-  });
-  const approvedLocation = (await mockDb.locations.list()).find((location) => location.id === approvedLocationId);
-  assert.equal(approvedLocation.address, submissionPayload.address);
-  assert.equal(approvedLocation.latitude, submissionPayload.latitude);
-  assert.equal((await mockDb.submissions.list())[0].status, 'APPROVED');
+  const addedLocation = await mockDb.locations.createCustomerAddress(submissionPayload);
+  const availableLocation = (await mockDb.locations.list()).find((location) => location.id === addedLocation.id);
+  assert.equal(availableLocation.address, submissionPayload.address);
+  assert.equal(availableLocation.latitude, submissionPayload.latitude);
+  assert.equal(availableLocation.longitude, submissionPayload.longitude);
+  assert.equal((await mockDb.submissions.list()).some((submission) => submission.name === submissionPayload.name), false);
+  await assert.rejects(mockDb.locations.createCustomerAddress(submissionPayload), /already exists/i);
 
   const station = await createLocation('Workflow station', 'STATION');
   const edge = await mockDb.edges.create({

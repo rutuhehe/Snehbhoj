@@ -7,6 +7,7 @@
 // State is saved to localStorage so a page refresh keeps what you entered.
 
 import { ApiError } from './api.js';
+import { isGreaterMumbaiLocation, OUTSIDE_GREATER_MUMBAI_MESSAGE } from '../../shared/greaterMumbaiServiceArea.js';
 
 const STORAGE_KEY = 'tiffin-trail-mock-db-v2';
 const LATENCY_MS = 250;
@@ -70,22 +71,47 @@ function checkLocation(p) {
   if (hasLongitude && (!Number.isFinite(Number(p.longitude)) || Number(p.longitude) < -180 || Number(p.longitude) > 180)) fail(400, 'Longitude must be between -180 and 180.');
 }
 
+function createLocationRecord(p) {
+  checkLocation(p);
+  const item = {
+    id: nextId(state.locations),
+    name: String(p.name).trim(),
+    type: p.type,
+    x: Number(p.x),
+    y: Number(p.y),
+    address: p.address ? String(p.address).trim() : '',
+    latitude: p.latitude == null || p.latitude === '' ? null : Number(p.latitude),
+    longitude: p.longitude == null || p.longitude === '' ? null : Number(p.longitude),
+  };
+  state.locations.push(item);
+  return item;
+}
+
 const locations = {
   list: op(() => state.locations),
-  create: op((p) => {
-    checkLocation(p);
-    const item = {
-      id: nextId(state.locations),
-      name: String(p.name).trim(),
-      type: p.type,
-      x: Number(p.x),
-      y: Number(p.y),
-      address: p.address ? String(p.address).trim() : '',
-      latitude: p.latitude == null || p.latitude === '' ? null : Number(p.latitude),
-      longitude: p.longitude == null || p.longitude === '' ? null : Number(p.longitude),
-    };
-    state.locations.push(item);
-    return item;
+  create: op(createLocationRecord),
+  createCustomerAddress: op((payload) => {
+    if (!['HOME', 'OFFICE'].includes(payload.location_type)) fail(400, 'Customer addresses must be a home or office.');
+    const name = String(payload.name ?? '').trim();
+    const address = String(payload.address ?? '').trim();
+    if (!name || !address) fail(400, 'Enter a name and address.');
+    if (!isGreaterMumbaiLocation(payload)) fail(400, OUTSIDE_GREATER_MUMBAI_MESSAGE);
+    const duplicate = state.locations.some((location) => location.type === payload.location_type
+      && location.name.toLowerCase() === name.toLowerCase());
+    if (duplicate) fail(409, 'A location with this name and type already exists.');
+    const latitude = Number(payload.latitude);
+    const longitude = Number(payload.longitude);
+    const x = Math.max(20, Math.min(880, Math.round(20 + (longitude - 72.6) * 1433.333)));
+    const y = Math.max(20, Math.min(540, Math.round(20 + (19.35 - latitude) * 866.667)));
+    return createLocationRecord({
+      name,
+      type: payload.location_type,
+      address,
+      latitude,
+      longitude,
+      x,
+      y,
+    });
   }),
   update: op((id, p) => {
     const item = findOrFail(state.locations, id, 'Location');

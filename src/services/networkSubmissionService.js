@@ -31,6 +31,19 @@ export async function submitNetworkSubmission(payload) {
   }
   const client = getSupabaseClient();
   const user = await getAuthenticatedUser(client);
+  if (payload.submission_type === 'ADDRESS') {
+    if (USE_MOCK) return mockDb.locations.createCustomerAddress(payload);
+
+    const { data, error } = await client.rpc('submit_customer_delivery_address', {
+      p_name: payload.name,
+      p_location_type: payload.location_type,
+      p_address: payload.address,
+      p_latitude: Number(payload.latitude),
+      p_longitude: Number(payload.longitude),
+    });
+    throwIfSupabaseError(error);
+    return data;
+  }
   if (USE_MOCK) return mockDb.submissions.create({ ...payload, submitted_by: user.id });
 
   const { data, error } = await client.from('network_submissions')

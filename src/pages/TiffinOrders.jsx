@@ -120,7 +120,7 @@ export default function TiffinOrders() {
         </div>
         {!isCollector && !isAdmin && (
           <div className="order-request__form">
-            <p>{t('Choose an approved pickup home and delivery office. New addresses need administrator approval first.')}</p>
+            <p>{t('Choose a pickup home and delivery office. Newly submitted addresses are available immediately.')}</p>
             <TiffinForm locations={locations} locationById={locationById} onSubmit={handleAdd} submitLabel="Place tiffin order" />
             <Link className="home-inline-link" to="/maps">{t('Submit a new delivery address')}</Link>
           </div>
@@ -161,12 +161,7 @@ export default function TiffinOrders() {
         </summary>
         <div className="orders-manager__content">
           <PageLayout hideHeader>
-            <div className="grid grid--side">
-              {!isCollector && <section className="card">
-                <div className="card__header"><h2>{t('Add tiffin')}</h2></div>
-                <TiffinForm locations={locations} locationById={locationById} onSubmit={handleAdd} />
-              </section>}
-
+            <div className="grid">
               <section className="card">
                 <div className="card__header">
                   <h2>{t('Orders')}</h2>
