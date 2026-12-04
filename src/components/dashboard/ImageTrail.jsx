@@ -1,17 +1,29 @@
 import { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import bicyclePortrait from '../../../images/trail-bicycle-portrait.jpg';
-import waterfrontJourney from '../../../images/trail-waterfront-journey.jpg';
+import trailOne from '../../../images/trail1.png';
+import trailTwo from '../../../images/trail2.png';
+import trailThree from '../../../images/trail3.png';
+import trailEnglishOne from '../../../images/trail-english (1).jpeg';
+import trailEnglishTwo from '../../../images/trail-english (2).jpeg';
+import trailEnglishThree from '../../../images/trail-english (3).jpeg';
 
-const TRAIL_IMAGES = [
-  { image: bicyclePortrait, description: 'trail.one.description', palette: 'peach' },
-  { image: waterfrontJourney, description: 'trail.two.description', palette: 'rose' },
-];
+const TRAIL_IMAGES = {
+  hi: [
+    { image: trailOne, description: 'trail.one.description', palette: 'peach' },
+    { image: trailTwo, description: 'trail.two.description', palette: 'rose' },
+    { image: trailThree, description: 'trail.three.description', palette: 'sage' },
+  ],
+  en: [
+    { image: trailEnglishOne, description: 'trail.one.description', palette: 'peach' },
+    { image: trailEnglishTwo, description: 'trail.two.description', palette: 'rose' },
+    { image: trailEnglishThree, description: 'trail.three.description', palette: 'sage' },
+  ],
+};
 
 export default function ImageTrail() {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const [activeIndex, setActiveIndex] = useState(null);
-  const images = TRAIL_IMAGES;
+  const images = TRAIL_IMAGES[language];
 
   return (
     <section className="image-trail" aria-labelledby="trail-title">
