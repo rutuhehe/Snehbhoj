@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageLayout from '../components/layout/PageLayout';
 import EmptyState from '../components/common/EmptyState';
@@ -9,6 +9,8 @@ import NetworkSubmissions from '../components/map/NetworkSubmissions';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
 import { useLanguage } from '../context/LanguageContext';
+import { formatMinutes } from '../utils/format';
+import { getOrsRoadRoute, optimizePendingTiffinRoute } from '../services/orsService';
 import { isGreaterMumbaiLocation } from '../../shared/greaterMumbaiServiceArea.js';
 
 function coordinateIssues(location, t) {
@@ -24,12 +26,14 @@ function coordinateIssues(location, t) {
 }
 
 export default function Maps() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { roles } = useAuth();
-  const { locations, edges, collectors, status, loadError, retryLoad } = useAppData();
+  const { locations, edges, collectors, tiffins, status, loadError, retryLoad } = useAppData();
   const [selectedLocationId, setSelectedLocationId] = useState(null);
   const [searchText, setSearchText] = useState('');
   const [visibleTypes, setVisibleTypes] = useState(() => new Set(['HOME', 'OFFICE', 'STATION']));
+  const [routeRequest, setRouteRequest] = useState({ status: 'idle', error: '', result: null });
+  const routeRequestController = useRef(null);
   const isAdmin = roles.includes('ADMIN');
   const isCollector = roles.includes('COLLECTOR');
   const geocodedLocations = useMemo(() => locations.filter(isGreaterMumbaiLocation), [locations]);
@@ -49,6 +53,30 @@ export default function Maps() {
     station: geocodedLocations.filter((location) => location.type === 'STATION').length,
   };
 
+  useEffect(() => () => routeRequestController.current?.abort(), []);
+
+  const optimizeRoute = async () => {
+    routeRequestController.current?.abort();
+    const controller = new AbortController();
+    routeRequestController.current = controller;
+    setRouteRequest({ status: 'loading', error: '', result: null });
+    try {
+      const optimized = await optimizePendingTiffinRoute(tiffins, locations, selectedLocationId, {
+        signal: controller.signal,
+      });
+      const roadGeometry = await getOrsRoadRoute(optimized.pathLocationIds, locations, {
+        signal: controller.signal,
+      });
+      if (!controller.signal.aborted) {
+        setRouteRequest({ status: 'ready', error: '', result: { ...optimized, roadGeometry } });
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setRouteRequest({ status: 'error', error: error.message || String(error), result: null });
+      }
+    }
+  };
+
   return (
     <PageLayout
       title="maps.page.title"
@@ -65,15 +93,25 @@ export default function Maps() {
         </div>}
         <div className="maps-notice" role="note">
           <Icon name="info" size={18} />
-          <p>{t('This map displays saved Snehbhoj locations only. OpenStreetMap provides the base map; it does not calculate Dijkstra routes.')}</p>
+          <p>{t('This map displays saved Snehbhoj locations only. OpenStreetMap provides the base map; pending deliveries are optimized with OpenRouteService shortest-path routing.')}</p>
         </div>
         {!isAdmin && !isCollector && <NetworkSubmissions />}
         <div className="grid grid--map">
           <section className="card" id="saved-map">
             <div className="card__header">
-              <h2>{t('Saved location map')}</h2>
-              <span className="muted">{geocodedLocations.length} / {locations.length} {t('locations mapped')}</span>
+              <div>
+                <h2>{t('Saved location map')}</h2>
+                <span className="muted">{geocodedLocations.length} / {locations.length} {t('locations mapped')}</span>
+              </div>
+              <Button size="sm" loading={routeRequest.status === 'loading'} disabled={status !== 'ready'} onClick={optimizeRoute}>
+                Optimize pending deliveries
+              </Button>
             </div>
+            {routeRequest.status === 'loading' && <p className="snehbhoj-map__loading" role="status">{t('Optimizing pending deliveries…')}</p>}
+            {routeRequest.status === 'error' && <div className="snehbhoj-map__error" role="alert">
+              <strong>{t('Optimized route unavailable')}</strong>
+              <span>{routeRequest.error}</span>
+            </div>}
             <div className="maps-toolbar">
               <label className="maps-search" htmlFor="saved-location-search">
                 <span>{t('maps.search.label')}</span>
@@ -119,6 +157,9 @@ export default function Maps() {
               locations={locations}
               collectors={collectors}
               connections={edges}
+              roadGeometry={routeRequest.result?.roadGeometry}
+              optimizedStops={routeRequest.result?.orderedStops}
+              fitLocationIds={routeRequest.result?.pathLocationIds}
               visibleLocationIds={visibleLocationIds}
               focusLocationId={selectedLocationId}
               selectedLocationId={selectedLocationId}
@@ -133,6 +174,25 @@ export default function Maps() {
                 <span className="maps-stat__count">{count}</span><span>{t(`maps.stats.${type}`)}</span>
               </div>)}
             </section>
+            {routeRequest.result && <section className="maps-panel card" aria-live="polite">
+              <div className="maps-panel__heading">
+                <span className="maps-panel__icon"><Icon name="route" size={18} /></span>
+                <h2>{t('Optimized Route Summary')}</h2>
+              </div>
+              <dl className="route-map__metrics">
+                <div><dt>{t('Total optimized distance')}</dt><dd>{(routeRequest.result.distanceMeters / 1000).toFixed(1)} km</dd></div>
+                <div><dt>{t('Estimated total duration')}</dt><dd>{formatMinutes(Math.ceil(routeRequest.result.durationSeconds / 60), language)}</dd></div>
+                <div><dt>{t('Pending deliveries')}</dt><dd>{routeRequest.result.shipmentCount}</dd></div>
+              </dl>
+              <ol className="maps-missing-list" aria-label={t('Optimized pickup and delivery stops')}>
+                {routeRequest.result.orderedStops.map((stop) => (
+                  <li key={`${stop.orderId}-${stop.action}-${stop.sequence}`}>
+                    <span><strong>{stop.sequence}. {t(stop.action === 'PICKUP' ? 'Pickup stop' : 'Delivery stop')}</strong><small>#{stop.orderId}</small></span>
+                    <small>{stop.locationName}</small>
+                  </li>
+                ))}
+              </ol>
+            </section>}
             <section className="maps-panel card">
               <div className="maps-panel__heading"><span className="maps-panel__icon"><Icon name="map" size={18} /></span><h2>{t('maps.location.details')}</h2></div>
               {selectedLocation ? <dl className="maps-location-details">

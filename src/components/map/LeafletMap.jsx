@@ -104,6 +104,7 @@ export default function LeafletMap({
   connections = [],
   route = null,
   roadGeometry = null,
+  optimizedStops = [],
   selectedCoordinates = null,
   selectedLocationId = null,
   fitLocationIds = null,
@@ -213,6 +214,14 @@ export default function LeafletMap({
             </Popup>
           </Marker>;
         })}
+        {optimizedStops.map((stop) => <Marker
+          key={`optimized-stop-${stop.orderId}-${stop.action}-${stop.sequence}`}
+          position={[Number(stop.latitude), Number(stop.longitude)]}
+          icon={locationIcon(stop.action === 'PICKUP' ? 'route-pickup' : 'route-drop', String(stop.sequence))}
+          interactive={false}
+          keyboard={false}
+          zIndexOffset={1000}
+        />)}
       </MapContainer>
     </div>
   );
