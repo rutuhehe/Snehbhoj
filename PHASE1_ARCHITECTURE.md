@@ -4,7 +4,7 @@
 
 ## 1. Final architecture
 
-- React 18 + Vite remains the existing application shell. Keep React Router, plain CSS, `react-i18next`, current light/dark themes, and the Leaflet/OpenStreetMap map integration. OSRM supplies road geometry only; Dijkstra remains the graph optimizer.
+- React 18 + Vite remains the existing application shell. Keep React Router, plain CSS, `react-i18next`, current light/dark themes, and the Leaflet/OpenStreetMap map integration. OpenRouteService supplies shortest road geometry only; Dijkstra remains the graph optimizer.
 - Supabase Auth owns identities and sessions. The existing `AuthContext`, `AuthPage`, `ProtectedRoute`, and `RoleBasedRoute` are reused and connected to Supabase Auth.
 - A single browser Supabase client performs ordinary CRUD directly against Supabase Postgres. RLS is the authorization boundary for those operations.
 - The Express API is limited to route optimization and authorized route-run persistence. It accepts a Supabase access token, verifies the user and trusted admin role, and uses a request-scoped Supabase client carrying that user's access token for database reads. It does not use a service-role/secret key.

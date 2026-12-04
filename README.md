@@ -52,14 +52,15 @@ invented coordinates. Admins and applicants can click the map to fill geographic
 addresses remain explicit form fields. Customer address submissions and collector network reports remain unverified
 until an admin approves them.
 
-Route Results displays the ordered `path_location_ids` produced by the backend Dijkstra/Min-Heap implementation. OSRM
-requests road geometry and road distance/time estimates through those graph-ordered coordinates. It does not choose
-stops or replace Dijkstra's graph travel cost. If coordinates are missing or OSRM is unavailable, the map reports that
-road geometry is unavailable while preserving the Dijkstra result. OpenStreetMap attribution is shown on the map; check
-the OpenStreetMap tile usage policy before operating a high-traffic production deployment.
+Route Results displays the ordered `path_location_ids` produced by the backend Dijkstra/Min-Heap implementation.
+OpenRouteService (ORS) requests shortest road geometry and road distance/time estimates through those graph-ordered
+coordinates. It does not choose stops or replace Dijkstra's graph travel cost. If coordinates, the ORS API key, or an ORS
+route are unavailable, the map reports that road geometry is unavailable while preserving the Dijkstra result.
+OpenStreetMap attribution is shown on the map; check the OpenStreetMap tile usage policy before operating a high-traffic
+production deployment.
 
-Saved connection lines represent graph edges and their `time_min` weights, not road directions. The OSRM road overlay is
-clearly separated from the Dijkstra graph cost and is shown only when OSRM returns geometry.
+Saved connection lines represent graph edges and their `time_min` weights, not road directions. The ORS road overlay is
+clearly separated from the Dijkstra graph cost and is shown only when ORS returns geometry.
 
 ## Deploying
 
@@ -104,7 +105,7 @@ How the pieces fit:
 - **Pages** call **services**; they never use `fetch` or mock data directly.
 - **Services** choose mock or real API with one `USE_MOCK` check per call.
 - **`mockDb.js`** is the only place that pretends to be a backend (CRUD + basic validation). It contains no routing algorithm.
-- Leaflet/OpenStreetMap renders saved coordinates; OSRM adds road geometry to the backend's Dijkstra result.
+- Leaflet/OpenStreetMap renders saved coordinates; OpenRouteService adds shortest road geometry to the backend's Dijkstra result.
 - Supabase RLS and database triggers enforce role-scoped network review, collector status progression and assignment capacity.
 
 ## Light and dark mode
@@ -118,7 +119,7 @@ Devanagari; campaign poster artwork remains unchanged.
 
 ## Tech
 
-React 18, Vite, React Router, React Leaflet, Leaflet, OpenStreetMap, OSRM, Supabase Auth/PostgreSQL, Express.js, plain CSS, SVG and Fetch API.
+React 18, Vite, React Router, React Leaflet, Leaflet, OpenStreetMap, OpenRouteService, Supabase Auth/PostgreSQL, Express.js, plain CSS, SVG and Fetch API.
 The browser Supabase client handles authenticated CRUD under RLS; Express verifies Supabase tokens and handles Dijkstra optimization and atomic route-run persistence.
 
 ## Database updates and tests

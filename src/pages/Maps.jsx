@@ -31,6 +31,7 @@ export default function Maps() {
   const [searchText, setSearchText] = useState('');
   const [visibleTypes, setVisibleTypes] = useState(() => new Set(['HOME', 'OFFICE', 'STATION']));
   const isAdmin = roles.includes('ADMIN');
+  const isCollector = roles.includes('COLLECTOR');
   const geocodedLocations = useMemo(() => locations.filter(isGreaterMumbaiLocation), [locations]);
   const missingCoordinates = useMemo(() => locations.filter((location) => !geocodedLocations.includes(location)), [locations, geocodedLocations]);
   const selectedLocation = geocodedLocations.find((location) => Number(location.id) === Number(selectedLocationId));
@@ -66,8 +67,9 @@ export default function Maps() {
           <Icon name="info" size={18} />
           <p>{t('This map displays saved Snehbhoj locations only. OpenStreetMap provides the base map; it does not calculate Dijkstra routes.')}</p>
         </div>
+        {!isAdmin && !isCollector && <NetworkSubmissions />}
         <div className="grid grid--map">
-          <section className="card">
+          <section className="card" id="saved-map">
             <div className="card__header">
               <h2>{t('Saved location map')}</h2>
               <span className="muted">{geocodedLocations.length} / {locations.length} {t('locations mapped')}</span>
@@ -153,7 +155,7 @@ export default function Maps() {
             {status === 'ready' && locations.length === 0 && <EmptyState icon="map" title={t('No saved locations')} message={t('Add verified network locations before using the live map.')} />}
           </aside>
         </div>
-        {!isAdmin && <NetworkSubmissions />}
+        {!isAdmin && isCollector && <NetworkSubmissions />}
       </div>
     </PageLayout>
   );

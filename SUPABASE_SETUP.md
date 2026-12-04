@@ -31,7 +31,8 @@ Backend (copy `backend/.env.example` to `backend/.env`, or use Render Environmen
 - `PORT` (Render supplies it automatically)
 
 Do not expose a Supabase secret/service-role key in browser settings. The browser's publishable key is intended to be public and RLS must remain enabled.
-Maps use OpenStreetMap tiles and OSRM; no map API key is required.
+Maps use OpenStreetMap tiles. Shortest road directions use OpenRouteService and require `VITE_ORS_API_KEY` in the
+frontend environment; this browser-visible key should be restricted by domain in the OpenRouteService dashboard.
 
 ## Network approval and delivery status
 

@@ -275,6 +275,7 @@ export default function NetworkSubmissions() {
           <p className="muted">{t(isCollector
             ? 'An administrator must verify submissions before they change the delivery network.'
             : 'New delivery addresses are added to the network immediately.')}</p>
+          {!isCollector && <a className="maps-text-link" href="#saved-map">{t('View Saved Map →')}</a>}
         </div>
       </div>
       <form className="form" onSubmit={handleSubmit}>

@@ -1,6 +1,6 @@
 import { isGreaterMumbaiLocation, pathStaysWithinGreaterMumbai } from '../../shared/greaterMumbaiServiceArea.js';
 
-const OSRM_ROUTE_URL = 'https://router.project-osrm.org/route/v1/driving';
+const ORS_ROUTE_URL = 'https://api.openrouteservice.org/v2/directions/driving-car/geojson';
 
 export function getPathCoordinates(pathLocationIds, locations) {
   if (!Array.isArray(pathLocationIds) || pathLocationIds.length < 2) {
@@ -36,13 +36,15 @@ export function getPathCoordinates(pathLocationIds, locations) {
 }
 
 /**
- * Gets road geometry for the exact ordered Dijkstra graph path. OSRM supplies
- * display geometry and road estimates only; it does not choose or reorder stops.
+ * Gets shortest road geometry for the exact ordered Dijkstra graph path.
+ * OpenRouteService provides display geometry and road estimates only; it does
+ * not choose or reorder stops.
  */
-export async function getOsrmRoadRoute(pathLocationIds, locations, {
+export async function getOrsRoadRoute(pathLocationIds, locations, {
   fetchImpl = globalThis.fetch,
   timeoutMs = 12000,
   signal,
+  apiKey = import.meta.env?.VITE_ORS_API_KEY,
 } = {}) {
   if (!Array.isArray(pathLocationIds) || pathLocationIds.length < 2) {
     throw new Error('The Dijkstra path does not contain a road segment to display.');
@@ -55,9 +57,13 @@ export async function getOsrmRoadRoute(pathLocationIds, locations, {
   if (coordinates.length < 2) {
     throw new Error('The Dijkstra path does not contain two distinct mapped locations.');
   }
+  if (!apiKey?.trim()) {
+    throw new Error('OpenRouteService API key is missing. Set VITE_ORS_API_KEY and restart the app.');
+  }
+  if (typeof fetchImpl !== 'function') {
+    throw new Error('Fetch is unavailable; the OpenRouteService road route could not be loaded.');
+  }
 
-  const coordinateList = coordinates.map(({ longitude, latitude }) => `${longitude},${latitude}`).join(';');
-  const url = `${OSRM_ROUTE_URL}/${coordinateList}?overview=full&geometries=geojson&steps=false&continue_straight=true`;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   const abortRequest = () => controller.abort();
@@ -65,27 +71,41 @@ export async function getOsrmRoadRoute(pathLocationIds, locations, {
   else signal?.addEventListener('abort', abortRequest, { once: true });
 
   try {
-    const response = await fetchImpl(url, { signal: controller.signal });
-    if (!response.ok) throw new Error(`OSRM returned HTTP ${response.status}.`);
+    const response = await fetchImpl(ORS_ROUTE_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: apiKey.trim(),
+        'Content-Type': 'application/json',
+        Accept: 'application/geo+json',
+      },
+      body: JSON.stringify({
+        coordinates: coordinates.map(({ longitude, latitude }) => [longitude, latitude]),
+        preference: 'shortest',
+        instructions: false,
+      }),
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`OpenRouteService returned HTTP ${response.status}.`);
     const payload = await response.json();
-    const route = payload?.code === 'Ok' ? payload.routes?.[0] : null;
-    const line = route?.geometry?.coordinates;
+    const feature = payload?.features?.[0];
+    const line = feature?.geometry?.coordinates;
     if (!Array.isArray(line) || line.length < 2) {
-      throw new Error(payload?.message || 'OSRM did not return road geometry for this path.');
+      throw new Error(payload?.error?.message || 'OpenRouteService did not return road geometry for this path.');
     }
     if (!pathStaysWithinGreaterMumbai(line)) {
-      throw new Error('OSRM road geometry leaves the Greater Mumbai service area; no road route is being shown.');
+      throw new Error('OpenRouteService road geometry leaves the Greater Mumbai service area; no road route is being shown.');
     }
 
+    const summary = feature.properties?.summary;
     return {
       pathLocationIds: coordinates.map(({ locationId }) => locationId),
       coordinates: line,
-      distanceMeters: Number.isFinite(Number(route.distance)) ? Number(route.distance) : null,
-      durationSeconds: Number.isFinite(Number(route.duration)) ? Number(route.duration) : null,
+      distanceMeters: Number.isFinite(Number(summary?.distance)) ? Number(summary.distance) : null,
+      durationSeconds: Number.isFinite(Number(summary?.duration)) ? Number(summary.duration) : null,
     };
   } catch (error) {
-    if (error.name === 'AbortError') throw new Error('The OSRM road route request timed out.');
-    throw new Error(error.message || 'The OSRM road route could not be loaded.');
+    if (error?.name === 'AbortError') throw new Error('The OpenRouteService road route request timed out.');
+    throw new Error(error?.message || 'The OpenRouteService road route could not be loaded.');
   } finally {
     clearTimeout(timeout);
     signal?.removeEventListener('abort', abortRequest);
