@@ -97,6 +97,18 @@ function FocusLocation({ location }) {
   return null;
 }
 
+function FocusCoordinates({ coordinates }) {
+  const map = useMap();
+  const latitude = Number(coordinates?.latitude);
+  const longitude = Number(coordinates?.longitude);
+  useEffect(() => {
+    if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+      map.flyTo([latitude, longitude], Math.max(map.getZoom(), 15), { duration: 0.45 });
+    }
+  }, [latitude, longitude, map]);
+  return null;
+}
+
 /** Shared OSM map for the saved Dabbawala network, location editing and route results. */
 export default function LeafletMap({
   locations = [],
@@ -168,6 +180,7 @@ export default function LeafletMap({
         />
         <FitMap locations={displayedLocations} roadCoordinates={roadCoordinates} fitLocationIds={fitLocationIds} />
         <FocusLocation location={focusedLocation} />
+        {selectedCoordinates && isGreaterMumbaiLocation(selectedCoordinates) && <FocusCoordinates coordinates={selectedCoordinates} />}
         <ResizeMap />
         {onMapPick && <PickCoordinates onMapPick={onMapPick} onMapPickRejected={onMapPickRejected} />}
         {graphLines.map(({ connection, positions }) => (

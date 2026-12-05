@@ -4,7 +4,7 @@ import { tiffinLabel } from '../../utils/format';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatMinutes } from '../../utils/format';
 
-export default function TiffinTable({ tiffins, locationName, collectors = [], isAdmin = false, isCollector = false, onEdit, onDelete, onAssign, onProgress }) {
+export default function TiffinTable({ tiffins, locationName, collectors = [], isAdmin = false, onEdit, onDelete, onAssign, onProgress, progressingOrderId = null }) {
   const { language, t } = useLanguage();
 
   return (
@@ -51,19 +51,29 @@ export default function TiffinTable({ tiffins, locationName, collectors = [], is
                 </td>
               )}
               <td className="table__actions">
+                {tiffin.status === 'DELIVERED' ? (
+                  <StatusBadge status="DELIVERED" label="stats.completed" />
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon="check"
+                    loading={progressingOrderId === tiffin.id}
+                    disabled={progressingOrderId != null && progressingOrderId !== tiffin.id}
+                    onClick={() => onProgress(tiffin)}
+                  >
+                    {t({
+                      PENDING: 'Assign',
+                      ASSIGNED: 'Mark picked up',
+                      PICKED_UP: 'Mark in transit',
+                      IN_TRANSIT: 'Mark delivered',
+                    }[tiffin.status] || 'Update status')}
+                  </Button>
+                )}
                 {isAdmin && <>
                   <Button size="sm" variant="ghost" icon="edit" onClick={() => onEdit(tiffin)} aria-label={t('Edit {id}', { id: tiffinLabel(tiffin.id) })}>Edit</Button>
                   <Button size="sm" variant="ghost" icon="trash" className="btn--text-danger" onClick={() => onDelete(tiffin)} aria-label={t('Delete {id}', { id: tiffinLabel(tiffin.id) })}>Delete</Button>
                 </>}
-                {isCollector && ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT'].includes(tiffin.status) && (
-                  <Button size="sm" variant="secondary" icon="check" onClick={() => onProgress(tiffin)}>
-                    {t({
-                      ASSIGNED: 'Mark picked up',
-                      PICKED_UP: 'Mark in transit',
-                      IN_TRANSIT: 'Mark delivered',
-                    }[tiffin.status])}
-                  </Button>
-                )}
               </td>
             </tr>
           ))}

@@ -123,20 +123,10 @@ function routeMetrics(coordinates, distance, duration) {
   };
 }
 
-function createNearestNeighborRoute(orderPairs) {
+function createNearestNeighborRoute(orderPairs, startLocation = null) {
   const states = orderPairs.map((pair) => ({ ...pair, pickupDone: false, deliveryDone: false }));
-  const start = states[0].pickup;
-  const firstState = states[0];
-  firstState.pickupDone = true;
-  const orderedStops = [{
-    sequence: 1,
-    orderId: firstState.tiffin.id,
-    action: 'PICKUP',
-    locationId: start.id,
-    locationName: start.name,
-    latitude: start.latitude,
-    longitude: start.longitude,
-  }];
+  const start = startLocation ?? states[0].pickup;
+  const orderedStops = [];
   let current = start;
 
   while (orderedStops.length < states.length * 2) {
@@ -172,7 +162,7 @@ function createNearestNeighborRoute(orderPairs) {
   }
 
   const pathLocationIds = [start.id, ...orderedStops.map((stop) => stop.locationId)];
-  const { coordinates } = getPathCoordinates(pathLocationIds, orderPairs.flatMap((pair) => [pair.pickup, pair.delivery]));
+  const { coordinates } = getPathCoordinates(pathLocationIds, [start, ...orderPairs.flatMap((pair) => [pair.pickup, pair.delivery])]);
   const line = coordinates.map(({ longitude, latitude }) => [longitude, latitude]);
   const metrics = routeMetrics(line);
   return {
@@ -195,14 +185,24 @@ export async function optimizePendingTiffinRoute(tiffins, locations, startLocati
   }
 
   const locationsById = new Map(locations.map((location) => [Number(location.id), location]));
-  const orderPairs = pendingTiffins.map((tiffin) => {
-    const pickup = getMappedLocation(tiffin.pickup_id, locationsById, `Pickup for tiffin #${tiffin.id}`);
-    const delivery = getMappedLocation(tiffin.dest_id, locationsById, `Delivery for tiffin #${tiffin.id}`);
-    if (pickup.type !== 'HOME' || delivery.type !== 'OFFICE') {
-      throw new Error(`Tiffin #${tiffin.id} must have a HOME pickup and OFFICE delivery.`);
+  // Orders whose stops cannot be routed are skipped (and reported) instead of failing the whole run.
+  const orderPairs = [];
+  const skippedOrders = [];
+  for (const tiffin of pendingTiffins) {
+    try {
+      const pickup = getMappedLocation(tiffin.pickup_id, locationsById, `Pickup for tiffin #${tiffin.id}`);
+      const delivery = getMappedLocation(tiffin.dest_id, locationsById, `Delivery for tiffin #${tiffin.id}`);
+      if (pickup.type !== 'HOME' || delivery.type !== 'OFFICE') {
+        throw new Error(`Tiffin #${tiffin.id} must have a HOME pickup and OFFICE delivery.`);
+      }
+      orderPairs.push({ tiffin, pickup, delivery });
+    } catch (error) {
+      skippedOrders.push({ orderId: tiffin.id, reason: error.message });
     }
-    return { tiffin, pickup, delivery };
-  });
+  }
+  if (!orderPairs.length) {
+    throw new Error(skippedOrders.map((order) => order.reason).join(' '));
+  }
   const stopByTaskId = new Map();
   let taskId = 1;
   const shipments = orderPairs.map(({ tiffin, pickup, delivery }) => {
@@ -224,12 +224,14 @@ export async function optimizePendingTiffinRoute(tiffins, locations, startLocati
     throw new Error('At least two locations with valid Greater Mumbai coordinates are required to optimize a route.');
   }
 
+  let start;
   try {
-    const start = getMappedLocation(
-      startLocationId ?? pendingTiffins[0].pickup_id,
-      locationsById,
-      'The route starting point',
-    );
+    start = getMappedLocation(startLocationId ?? orderPairs[0].pickup.id, locationsById, 'The route starting point');
+  } catch {
+    start = orderPairs[0].pickup;
+  }
+
+  try {
     const payload = await postOrs('optimize', {
       vehicles: [{
         id: 1,
@@ -265,7 +267,7 @@ export async function optimizePendingTiffinRoute(tiffins, locations, startLocati
         longitude: stop.location.longitude,
       };
     });
-    if (orderedStops.length !== pendingTiffins.length * 2) {
+    if (orderedStops.length !== orderPairs.length * 2) {
       throw new Error('OpenRouteService did not return every pending pickup and delivery stop.');
     }
 
@@ -279,14 +281,15 @@ export async function optimizePendingTiffinRoute(tiffins, locations, startLocati
       startLocationId: start.id,
       pathLocationIds: [start.id, ...orderedStops.map((stop) => stop.locationId)],
       orderedStops,
-      shipmentCount: pendingTiffins.length,
+      shipmentCount: orderPairs.length,
+      skippedOrders,
       distanceMeters,
       durationSeconds,
       source: 'ors',
     };
   } catch (error) {
     if (options.signal?.aborted) throw error;
-    return createNearestNeighborRoute(orderPairs);
+    return { ...createNearestNeighborRoute(orderPairs, start), skippedOrders };
   }
 }
 

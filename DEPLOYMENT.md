@@ -24,6 +24,7 @@ Add these Project Settings → Environment Variables. Set values for Production.
 | `VITE_API_BASE_URL` | `https://<render-service-name>.onrender.com/api` |
 | `VITE_SUPABASE_URL` | `https://<supabase-project-ref>.supabase.co` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (legacy anon key also works) |
+| `ORS_API_KEY` | OpenRouteService key for the serverless route proxy; do not prefix with `VITE_` |
 
 Replace placeholders with your actual service/project values. Vite values are public in the browser bundle: only the Supabase publishable/anon key belongs in Vercel. Never set a Supabase secret/service-role key as a `VITE_` variable. Redeploy after changing variables.
 

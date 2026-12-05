@@ -207,7 +207,8 @@ test('Missing pending orders reject while proxy failures use nearest-neighbor or
   });
 
   assert.equal(result.source, 'nearest-neighbor');
-  assert.equal(result.startLocationId, 1);
+  assert.equal(result.startLocationId, 5);
+  assert.equal(result.pathLocationIds[0], 5);
   assert.equal(result.orderedStops.length, 4);
   assert.equal(result.orderedStops[0].action, 'PICKUP');
   for (const orderId of [10, 11]) {
@@ -215,4 +216,16 @@ test('Missing pending orders reject while proxy failures use nearest-neighbor or
     const deliveryIndex = result.orderedStops.findIndex((stop) => stop.orderId === orderId && stop.action === 'DELIVERY');
     assert.ok(pickupIndex < deliveryIndex);
   }
+});
+
+test('Pending orders with unroutable stops are skipped and reported instead of failing the run', async () => {
+  const result = await optimizePendingTiffinRoute([
+    { id: 10, pickup_id: 1, dest_id: 2, status: 'PENDING' },
+    { id: 11, pickup_id: 99, dest_id: 4, status: 'PENDING' },
+  ], tiffinLocations, 5, {
+    fetchImpl: async () => { throw new TypeError('Failed to fetch'); },
+  });
+  assert.equal(result.shipmentCount, 1);
+  assert.deepEqual(result.skippedOrders.map((order) => order.orderId), [11]);
+  assert.deepEqual(result.orderedStops.map(({ orderId, action }) => [orderId, action]), [[10, 'PICKUP'], [10, 'DELIVERY']]);
 });

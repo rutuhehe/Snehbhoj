@@ -15,13 +15,11 @@ function createResponse() {
 }
 
 test('ORS proxy forwards valid requests with the raw server-side key', async () => {
-  const previousViteKey = process.env.VITE_ORS_API_KEY;
   const previousOrsKey = process.env.ORS_API_KEY;
   const previousFetch = globalThis.fetch;
   let upstreamUrl = '';
   let upstreamOptions;
-  process.env.VITE_ORS_API_KEY = ' test-server-key ';
-  delete process.env.ORS_API_KEY;
+  process.env.ORS_API_KEY = ' test-server-key ';
   globalThis.fetch = async (url, options) => {
     upstreamUrl = url;
     upstreamOptions = options;
@@ -47,8 +45,6 @@ test('ORS proxy forwards valid requests with the raw server-side key', async () 
     assert.equal(response.body, '{"routes":[]}');
   } finally {
     globalThis.fetch = previousFetch;
-    if (previousViteKey === undefined) delete process.env.VITE_ORS_API_KEY;
-    else process.env.VITE_ORS_API_KEY = previousViteKey;
     if (previousOrsKey === undefined) delete process.env.ORS_API_KEY;
     else process.env.ORS_API_KEY = previousOrsKey;
   }
@@ -70,12 +66,10 @@ test('ORS proxy requires shortest preference for directions and rejects unsuppor
 });
 
 test('ORS proxy forwards shortest directions requests to the GeoJSON endpoint', async () => {
-  const previousViteKey = process.env.VITE_ORS_API_KEY;
   const previousOrsKey = process.env.ORS_API_KEY;
   const previousFetch = globalThis.fetch;
   let upstreamUrl = '';
   let upstreamOptions;
-  delete process.env.VITE_ORS_API_KEY;
   process.env.ORS_API_KEY = 'directions-server-key';
   globalThis.fetch = async (url, options) => {
     upstreamUrl = url;
@@ -104,8 +98,6 @@ test('ORS proxy forwards shortest directions requests to the GeoJSON endpoint', 
     assert.equal(response.statusCode, 200);
   } finally {
     globalThis.fetch = previousFetch;
-    if (previousViteKey === undefined) delete process.env.VITE_ORS_API_KEY;
-    else process.env.VITE_ORS_API_KEY = previousViteKey;
     if (previousOrsKey === undefined) delete process.env.ORS_API_KEY;
     else process.env.ORS_API_KEY = previousOrsKey;
   }

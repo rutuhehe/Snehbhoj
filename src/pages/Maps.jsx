@@ -55,13 +55,30 @@ export default function Maps() {
 
   useEffect(() => () => routeRequestController.current?.abort(), []);
 
+  // Pending orders/locations changed: the previous optimized route no longer reflects them.
+  useEffect(() => {
+    routeRequestController.current?.abort();
+    setRouteRequest((current) => (current.status === 'idle' ? current : { status: 'idle', error: '', result: null }));
+  }, [tiffins, locations]);
+
+  // Saved locations that no pending order uses are not part of the optimized route.
+  const unroutedLocationCount = useMemo(() => {
+    const used = new Set((tiffins ?? []).filter((tiffin) => tiffin.status === 'PENDING')
+      .flatMap((tiffin) => [Number(tiffin.pickup_id), Number(tiffin.dest_id)]));
+    return geocodedLocations.filter((location) => location.type !== 'STATION' && !used.has(Number(location.id))).length;
+  }, [tiffins, geocodedLocations]);
+
   const optimizeRoute = async () => {
     routeRequestController.current?.abort();
     const controller = new AbortController();
     routeRequestController.current = controller;
     setRouteRequest({ status: 'loading', error: '', result: null });
     try {
-      const optimized = await optimizePendingTiffinRoute(tiffins, locations, selectedLocationId, {
+      // Start at the selected location, otherwise at the first collector's start (hub).
+      const hubLocationId = selectedLocationId
+        ?? collectors.find((collector) => collector.start_location_id != null)?.start_location_id
+        ?? null;
+      const optimized = await optimizePendingTiffinRoute(tiffins, locations, hubLocationId, {
         signal: controller.signal,
       });
       const roadGeometry = await getOrsRoadRoute(optimized.pathLocationIds, locations, {
@@ -193,6 +210,13 @@ export default function Maps() {
                 <div><dt>{t('Estimated total duration')}</dt><dd>{formatMinutes(Math.ceil(routeRequest.result.durationSeconds / 60), language)}</dd></div>
                 <div><dt>{t('Pending deliveries')}</dt><dd>{routeRequest.result.shipmentCount}</dd></div>
               </dl>
+              {routeRequest.result.skippedOrders?.length > 0 && <p className="text-danger" role="note">
+                {t('{count} pending order(s) were not routed because a stop is missing valid Greater Mumbai coordinates or has the wrong type:', { count: routeRequest.result.skippedOrders.length })}
+                {' '}{routeRequest.result.skippedOrders.map((order) => `#${order.orderId}`).join(', ')}
+              </p>}
+              {unroutedLocationCount > 0 && <p className="muted" role="note">
+                {t('{count} saved location(s) are not part of any pending order, so they are not in this route.', { count: unroutedLocationCount })}
+              </p>}
               <ol className="maps-missing-list" aria-label={t('Optimized pickup and delivery stops')}>
                 {routeRequest.result.orderedStops.map((stop) => (
                   <li key={`${stop.orderId}-${stop.action}-${stop.sequence}`}>

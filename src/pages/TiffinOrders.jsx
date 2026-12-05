@@ -50,6 +50,7 @@ export default function TiffinOrders() {
   const [filter, setFilter] = useState('ALL');
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [progressingOrderId, setProgressingOrderId] = useState(null);
 
   const visible = filter === 'ALL' ? tiffins : tiffins.filter((t) => t.status === filter);
   const countOf = (status) => (status === 'ALL' ? tiffins.length : tiffins.filter((t) => t.status === status).length);
@@ -87,18 +88,27 @@ export default function TiffinOrders() {
   };
   const handleProgress = async (order) => {
     const nextStatus = {
+      PENDING: 'ASSIGNED',
       ASSIGNED: 'PICKED_UP',
       PICKED_UP: 'IN_TRANSIT',
       IN_TRANSIT: 'DELIVERED',
     }[order.status];
-    if (!nextStatus) return;
+    if (!nextStatus || progressingOrderId != null) return;
+    setProgressingOrderId(order.id);
     try {
       await updateTiffin(order.id, { status: nextStatus });
       await refresh('tiffins');
-      const statusLabel = { PICKED_UP: 'Picked up', IN_TRANSIT: 'In transit', DELIVERED: 'Delivered' }[nextStatus];
+      const statusLabel = {
+        ASSIGNED: 'Assigned',
+        PICKED_UP: 'Picked up',
+        IN_TRANSIT: 'In transit',
+        DELIVERED: 'Delivered',
+      }[nextStatus];
       showToast(t('Tiffin status updated to {status}.', { status: t(statusLabel) }));
     } catch (error) {
-      showToast(error.message, 'error');
+      showToast(error.message || t('Could not update tiffin status.'), 'error');
+    } finally {
+      setProgressingOrderId(null);
     }
   };
 
@@ -184,9 +194,9 @@ export default function TiffinOrders() {
                     locationName={locationName}
                     collectors={collectors}
                     isAdmin={isAdmin}
-                    isCollector={isCollector}
                     onAssign={handleAssign}
                     onProgress={handleProgress}
+                    progressingOrderId={progressingOrderId}
                     onEdit={setEditing}
                     onDelete={setDeleting}
                   />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -10,6 +10,7 @@ import LoadingState from '../common/LoadingState';
 import StatusBadge from '../common/StatusBadge';
 import { getNetworkSubmissions, reviewNetworkSubmission, submitNetworkSubmission } from '../../services/networkSubmissionService';
 import { isGreaterMumbaiLocation, OUTSIDE_GREATER_MUMBAI_MESSAGE } from '../../../shared/greaterMumbaiServiceArea.js';
+import { geocodeGreaterMumbaiAddress } from '../../services/geocodingService';
 
 const EMPTY_FORM = {
   submission_type: 'ADDRESS',
@@ -24,6 +25,7 @@ const EMPTY_FORM = {
 };
 
 const NEW_LOCATION_TYPES = ['ADDRESS', 'MISSING_LOCATION'];
+const GEOCODE_DEBOUNCE_MS = 900;
 
 export default function NetworkSubmissions() {
   const { t } = useLanguage();
@@ -39,6 +41,10 @@ export default function NetworkSubmissions() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState('');
+  // Address -> coordinates lookup state; coordinates are resolved automatically, never typed.
+  const [geocode, setGeocode] = useState({ status: 'idle', message: '' });
+  const resolvedAddressRef = useRef('');
+  const geocodeControllerRef = useRef(null);
 
   const loadSubmissions = useCallback(async () => {
     setLoading(true);
@@ -65,18 +71,59 @@ export default function NetworkSubmissions() {
   ), [isCollector]);
 
   const setField = (name, value) => {
-    setValues((current) => ({ ...current, [name]: value }));
+    setValues((current) => (name === 'address' && value.trim() !== resolvedAddressRef.current
+      ? { ...current, address: value, latitude: '', longitude: '' }
+      : { ...current, [name]: value }));
     setFieldError('');
   };
 
+  const resolveAddress = useCallback(async (address) => {
+    geocodeControllerRef.current?.abort();
+    const controller = new AbortController();
+    geocodeControllerRef.current = controller;
+    setGeocode({ status: 'loading', message: '' });
+    try {
+      const match = await geocodeGreaterMumbaiAddress(address, { signal: controller.signal });
+      if (controller.signal.aborted) return null;
+      resolvedAddressRef.current = address.trim();
+      setValues((current) => (current.address.trim() === address.trim()
+        ? { ...current, latitude: String(match.latitude), longitude: String(match.longitude) }
+        : current));
+      setGeocode({ status: 'ready', message: '' });
+      return match;
+    } catch (lookupError) {
+      if (controller.signal.aborted) return null;
+      setGeocode({ status: 'error', message: lookupError.message });
+      return null;
+    }
+  }, []);
+
+  const needsAddressLookup = NEW_LOCATION_TYPES.includes(values.submission_type) || values.submission_type === 'INCORRECT_ADDRESS';
+  useEffect(() => {
+    const address = values.address.trim();
+    if (!needsAddressLookup || address.length < 3 || address === resolvedAddressRef.current) {
+      if (!address) setGeocode({ status: 'idle', message: '' });
+      return undefined;
+    }
+    const timer = setTimeout(() => { resolveAddress(address); }, GEOCODE_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [values.address, needsAddressLookup, resolveAddress]);
+
+  useEffect(() => () => geocodeControllerRef.current?.abort(), []);
+
   const handleMapPick = ({ latitude, longitude, name, address }) => {
-    setValues((current) => ({
+    geocodeControllerRef.current?.abort();
+    setGeocode({ status: 'ready', message: '' });
+    setValues((current) => {
+      resolvedAddressRef.current = (address || current.address).trim();
+      return {
       ...current,
       latitude: String(latitude),
       longitude: String(longitude),
       name: current.name || name || '',
       address: address || current.address,
-    }));
+      };
+    });
     setFieldError('');
   };
 
@@ -85,18 +132,28 @@ export default function NetworkSubmissions() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     const newLocation = NEW_LOCATION_TYPES.includes(values.submission_type);
-    if (newLocation && (!values.name.trim() || !values.address.trim() || values.latitude === '' || values.longitude === '')) {
-      setFieldError(t('Enter a name and address, then choose the location on the map.'));
+    if (newLocation && (!values.name.trim() || !values.address.trim())) {
+      setFieldError(t('Enter a location name and address.'));
       return;
     }
+    let resolved = { latitude: values.latitude, longitude: values.longitude };
+    if (newLocation && (resolved.latitude === '' || resolved.longitude === '')) {
+      const match = await resolveAddress(values.address);
+      if (!match) {
+        setFieldError(t('We could not find this address in Greater Mumbai. Please refine it and try again.'));
+        return;
+      }
+      resolved = { latitude: String(match.latitude), longitude: String(match.longitude) };
+    }
+    const submitValues = { ...values, ...resolved };
     if (newLocation && (
-      !Number.isFinite(Number(values.latitude)) || Number(values.latitude) < -90 || Number(values.latitude) > 90
-      || !Number.isFinite(Number(values.longitude)) || Number(values.longitude) < -180 || Number(values.longitude) > 180
+      !Number.isFinite(Number(submitValues.latitude)) || Number(submitValues.latitude) < -90 || Number(submitValues.latitude) > 90
+      || !Number.isFinite(Number(submitValues.longitude)) || Number(submitValues.longitude) < -180 || Number(submitValues.longitude) > 180
     )) {
       setFieldError(t('Enter valid latitude and longitude coordinates.'));
       return;
     }
-    if (newLocation && !isGreaterMumbaiLocation({ latitude: values.latitude, longitude: values.longitude })) {
+    if (newLocation && !isGreaterMumbaiLocation({ latitude: submitValues.latitude, longitude: submitValues.longitude })) {
       setFieldError(t(OUTSIDE_GREATER_MUMBAI_MESSAGE));
       return;
     }
@@ -104,21 +161,21 @@ export default function NetworkSubmissions() {
       setFieldError(t('Select a saved location and enter its corrected address.'));
       return;
     }
-    const hasLatitude = values.latitude !== '';
-    const hasLongitude = values.longitude !== '';
+    const hasLatitude = submitValues.latitude !== '';
+    const hasLongitude = submitValues.longitude !== '';
     if (values.submission_type === 'INCORRECT_ADDRESS' && hasLatitude !== hasLongitude) {
       setFieldError(t('Enter both latitude and longitude, or leave both empty.'));
       return;
     }
     if (values.submission_type === 'INCORRECT_ADDRESS' && hasLatitude && (
-      !Number.isFinite(Number(values.latitude)) || Number(values.latitude) < -90 || Number(values.latitude) > 90
-      || !Number.isFinite(Number(values.longitude)) || Number(values.longitude) < -180 || Number(values.longitude) > 180
+      !Number.isFinite(Number(submitValues.latitude)) || Number(submitValues.latitude) < -90 || Number(submitValues.latitude) > 90
+      || !Number.isFinite(Number(submitValues.longitude)) || Number(submitValues.longitude) < -180 || Number(submitValues.longitude) > 180
     )) {
       setFieldError(t('Enter valid latitude and longitude coordinates.'));
       return;
     }
     if (values.submission_type === 'INCORRECT_ADDRESS' && hasLatitude
-      && !isGreaterMumbaiLocation({ latitude: values.latitude, longitude: values.longitude })) {
+      && !isGreaterMumbaiLocation({ latitude: submitValues.latitude, longitude: submitValues.longitude })) {
       setFieldError(t(OUTSIDE_GREATER_MUMBAI_MESSAGE));
       return;
     }
@@ -133,14 +190,14 @@ export default function NetworkSubmissions() {
         name: values.name.trim(),
         location_type: values.location_type,
         address: values.address.trim(),
-        latitude: Number(values.latitude),
-        longitude: Number(values.longitude),
+        latitude: Number(submitValues.latitude),
+        longitude: Number(submitValues.longitude),
       } : {}),
       ...(values.submission_type === 'INCORRECT_ADDRESS' ? {
         location_id: Number(values.location_id),
         address: values.address.trim(),
-        latitude: values.latitude === '' ? null : Number(values.latitude),
-        longitude: values.longitude === '' ? null : Number(values.longitude),
+        latitude: submitValues.latitude === '' ? null : Number(submitValues.latitude),
+        longitude: submitValues.longitude === '' ? null : Number(submitValues.longitude),
       } : {}),
       ...(values.submission_type === 'INACCESSIBLE_CONNECTION' ? {
         connection_id: Number(values.connection_id),
@@ -155,6 +212,8 @@ export default function NetworkSubmissions() {
       await submitNetworkSubmission(payload);
       const submittedAddress = values.submission_type === 'ADDRESS';
       setValues(isCollector ? { ...EMPTY_FORM, submission_type: 'MISSING_LOCATION' } : EMPTY_FORM);
+      resolvedAddressRef.current = '';
+      setGeocode({ status: 'idle', message: '' });
       if (submittedAddress) {
         try {
           await refresh('locations');
@@ -332,17 +391,17 @@ export default function NetworkSubmissions() {
         )}
         {needsLocation && (
           <>
+            {geocode.status === 'loading' && <p className="muted" role="status">{t('Finding this address on the map…')}</p>}
+            {geocode.status === 'ready' && values.latitude !== '' && <p className="muted" role="status">{t('Address found and pinned on the map.')}</p>}
+            {geocode.status === 'error' && <p className="text-danger" role="alert">{t(geocode.message)}</p>}
             <LeafletMap
               locations={locations}
+              selectedCoordinates={values.latitude !== '' && values.longitude !== '' ? { latitude: Number(values.latitude), longitude: Number(values.longitude) } : null}
               onMapPick={handleMapPick}
               onMapPickRejected={rejectMapPick}
               height={260}
               className="network-submissions__picker"
             />
-            <div className="form__row">
-              <label>{t('Latitude')}<input type="number" step="any" min="-90" max="90" value={values.latitude} onChange={(event) => setField('latitude', event.target.value)} /></label>
-              <label>{t('Longitude')}<input type="number" step="any" min="-180" max="180" value={values.longitude} onChange={(event) => setField('longitude', event.target.value)} /></label>
-            </div>
           </>
         )}
         {!newLocation && (

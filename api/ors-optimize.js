@@ -72,7 +72,7 @@ export default async function handler(request, response) {
     return sendJson(response, 400, { error: 'Directions requests must use the shortest preference.' });
   }
 
-  const apiKey = process.env.VITE_ORS_API_KEY?.trim() || process.env.ORS_API_KEY?.trim() || '';
+  const apiKey = process.env.ORS_API_KEY?.trim() || '';
   if (!apiKey) return sendJson(response, 503, { error: 'OpenRouteService is not configured on the server.' });
 
   const controller = new AbortController();
